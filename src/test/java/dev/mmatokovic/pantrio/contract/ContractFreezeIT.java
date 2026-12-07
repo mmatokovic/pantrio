@@ -2,27 +2,29 @@ package dev.mmatokovic.pantrio.contract;
 
 import dev.mmatokovic.pantrio.BaseIntegrationTest;
 import io.restassured.RestAssured;
-import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.Test;
-import org.openapitools.openapidiff.core.OpenApiCompare;
-import org.openapitools.openapidiff.core.output.MarkdownRender;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.OutputStreamWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Map;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 
-@Slf4j
+/**
+ * Exports the frozen and the exposed OpenAPI documents to {@code target/contract}.
+ * The compatibility check itself runs in the {@code openapi-diff-maven} plugin (verify phase),
+ * because openapi-diff cannot share a classpath with springdoc's swagger-core 3.
+ */
 class ContractFreezeIT extends BaseIntegrationTest {
+
+    private static final Path CONTRACT_DIR = Path.of("target", "contract");
 
     @Autowired
     private JsonMapper jsonMapper;
@@ -31,7 +33,7 @@ class ContractFreezeIT extends BaseIntegrationTest {
     private Resource expectedOpenApi;
 
     @Test
-    void apiDocs_staysCompatibleWithFrozenContract() throws IOException {
+    void apiDocs_exportsExposedAndFrozenContract() throws IOException {
         var actualOpenApiJson = prettify(RestAssured.given()
             .auth().basic(USER_NAME, USER_PWD)
             .when()
@@ -39,18 +41,14 @@ class ContractFreezeIT extends BaseIntegrationTest {
             .then()
             .statusCode(HttpStatus.OK.value())
             .extract().asString());
-        var expectedOpenApiJson = prettify(IOUtils.toString(expectedOpenApi.getInputStream(), UTF_8).replace(":8080", ""));
+        var expectedOpenApiJson = prettify(expectedOpenApi.getContentAsString(UTF_8).replace(":8080", ""));
 
-        var diff = OpenApiCompare.fromContents(expectedOpenApiJson, actualOpenApiJson);
+        Files.createDirectories(CONTRACT_DIR);
+        var expected = Files.writeString(CONTRACT_DIR.resolve("expected.json"), expectedOpenApiJson, UTF_8);
+        var actual = Files.writeString(CONTRACT_DIR.resolve("actual.json"), actualOpenApiJson, UTF_8);
 
-        if (!diff.isCompatible()) {
-            var markdown = new ByteArrayOutputStream();
-            new MarkdownRender().render(diff, new OutputStreamWriter(markdown, UTF_8));
-            log.error("OpenAPI contract diff:\n{}", markdown.toString(UTF_8));
-        }
-        assertThat(diff.isCompatible())
-            .describedAs("Exposed OpenAPI must stay compatible with src/test/resources/openapi.json")
-            .isTrue();
+        assertThat(expected).isNotEmptyFile();
+        assertThat(actual).isNotEmptyFile();
     }
 
     private String prettify(String json) {
