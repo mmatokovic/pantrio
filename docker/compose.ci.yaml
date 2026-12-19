@@ -5,7 +5,10 @@ services:
     image: pantrio:ci
     pull_policy: never
     restart: "no"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
+      OPENFOODFACTS_READTIMEOUT: "45s"
       SPRING_LIQUIBASE_ENABLED: "false"
       MANAGEMENT_TRACING_EXPORT_ENABLED: "false"
       MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "false"
