@@ -23,7 +23,6 @@ class HttpLoggingEcsIT extends BaseIntegrationTest {
     @Test
     void console_emitCorrelatedEcsWithoutRawHttpContent(CapturedOutput output) {
         var requestId = "ecs-smoke-request";
-        var traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
         stubFor(get(urlPathEqualTo("/api/v2/product/737628064502"))
             .willReturn(aResponse().withStatus(429)
                 .withHeader("Content-Type", "application/json")
@@ -32,7 +31,6 @@ class HttpLoggingEcsIT extends BaseIntegrationTest {
         RestAssured.given()
             .auth().preemptive().basic(USER_NAME, USER_PWD)
             .header("X-Request-Id", requestId)
-            .header("traceparent", "00-" + traceId + "-00f067aa0ba902b7-01")
             .header("X-Api-Key", "private-header-marker")
             .queryParam("extra", "private-query-marker")
             .when()
@@ -48,6 +46,14 @@ class HttpLoggingEcsIT extends BaseIntegrationTest {
             .map(mapper::readTree)
             .filter(event -> requestId.equals(event.at("/http/request/id").asString()))
             .toList();
+        var inbound = events.stream()
+            .filter(event -> "HTTP request completed".equals(event.path("message").asString()))
+            .findFirst().orElseThrow();
+        var traceId = inbound.at("/trace/id").asString();
+        var serverSpanId = inbound.at("/span/id").asString();
+        assertThat(traceId).matches("[0-9a-f]{32}");
+        assertThat(serverSpanId).matches("[0-9a-f]{16}");
+
         assertThat(events)
             .filteredOn(event -> "HTTP request completed".equals(event.path("message").asString()))
             .singleElement()
@@ -70,7 +76,7 @@ class HttpLoggingEcsIT extends BaseIntegrationTest {
                 assertThat(event.at("/http/request/method").asString()).isEqualTo("GET");
                 assertThat(event.at("/http/response/status_code").asInt()).isEqualTo(429);
                 assertThat(event.at("/trace/id").asString()).isEqualTo(traceId);
-                assertThat(event.at("/span/id").asString()).matches("[0-9a-f]{16}");
+                assertThat(event.at("/span/id").asString()).matches("[0-9a-f]{16}").isNotEqualTo(serverSpanId);
                 assertThat(event.at("/event/duration").isIntegralNumber()).isTrue();
             });
         assertThat(events)
