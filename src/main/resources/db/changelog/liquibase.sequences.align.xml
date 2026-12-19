@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- Hibernate interprets the sequence value as the top of a 50-id block, not its first id.
+         Discard values through the largest used id. The next block is then entirely unused.
+         NEXTVAL only moves forward and cannot rewind sequences that already ran ahead. -->
+    <changeSet id="1" author="pantrio" dbms="oracle">
+        <sql splitStatements="false">
+            DECLARE
+                PROCEDURE align_sequence(p_table VARCHAR2, p_sequence VARCHAR2) IS
+                    v_max_id NUMBER;
+                    v_high_value NUMBER;
+                BEGIN
+                    EXECUTE IMMEDIATE 'SELECT MAX(id) FROM ' || p_table INTO v_max_id;
+                    IF v_max_id IS NULL THEN
+                        RETURN;
+                    END IF;
+
+                    FOR i IN 1..1000 LOOP
+                        EXECUTE IMMEDIATE 'SELECT ' || p_sequence || '.NEXTVAL FROM dual' INTO v_high_value;
+                        IF v_high_value &gt;= v_max_id THEN
+                            RETURN;
+                        END IF;
+                    END LOOP;
+
+                    raise_application_error(-20001, p_sequence || ' is too far behind ' || p_table
+                        || '; advance it above existing ids with the application stopped, then retry');
+                END;
+            BEGIN
+                align_sequence('ITEMS', 'ITEMS_SEQ');
+                align_sequence('STORAGE', 'STORAGE_SEQ');
+                align_sequence('ITEM_INSTANCE', 'ITEM_INSTANCE_SEQ');
+            END;
+        </sql>
+    </changeSet>
+</databaseChangeLog>
