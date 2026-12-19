@@ -3,12 +3,12 @@ package dev.mmatokovic.pantrio.infra.openfoodfacts;
 import dev.mmatokovic.pantrio.BaseIntegrationTest;
 import dev.mmatokovic.pantrio.domain.exception.NoSuchElementFoundException;
 import dev.mmatokovic.pantrio.domain.product.Product;
+import dev.mmatokovic.pantrio.domain.product.ProductLookupException;
+import dev.mmatokovic.pantrio.domain.product.ProductLookupException.ReasonEnum;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.client.HttpServerErrorException;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
@@ -106,19 +106,32 @@ class OpenFoodFactsAdapterIT extends BaseIntegrationTest {
     void getProductByBarcode_retryIncompleteResponse(String body) {
         stubFor(get(urlPathEqualTo("/api/v2/product/737628064502")).willReturn(okJson(body)));
 
-        assertThatExceptionOfType(HttpServerErrorException.class)
+        assertThatExceptionOfType(ProductLookupException.class)
             .isThrownBy(() -> openFoodFactsAdapter.getProductByBarcode("737628064502"))
-            .satisfies(e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY));
+            .satisfies(e -> assertThat(e.reason()).isEqualTo(ReasonEnum.PROVIDER_FAILURE));
+        verify(3, getRequestedFor(urlPathEqualTo("/api/v2/product/737628064502")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {429, 500})
+    void getProductByBarcode_throwProviderFailure_whenRetriesAreExhausted(int status) {
+        stubFor(get(urlPathEqualTo("/api/v2/product/737628064502"))
+            .willReturn(aResponse().withStatus(status)));
+
+        assertThatExceptionOfType(ProductLookupException.class)
+            .isThrownBy(() -> openFoodFactsAdapter.getProductByBarcode("737628064502"))
+            .satisfies(ex -> assertThat(ex.reason()).isEqualTo(ReasonEnum.PROVIDER_FAILURE));
         verify(3, getRequestedFor(urlPathEqualTo("/api/v2/product/737628064502")));
     }
 
     @Test
-    void getProductByBarcode_throwServerError_whenRetriesAreExhausted() {
+    void getProductByBarcode_notRetryUnexpectedClientError() {
         stubFor(get(urlPathEqualTo("/api/v2/product/737628064502"))
-            .willReturn(aResponse().withStatus(500)));
+            .willReturn(aResponse().withStatus(403)));
 
-        assertThatExceptionOfType(HttpServerErrorException.class)
-            .isThrownBy(() -> openFoodFactsAdapter.getProductByBarcode("737628064502"));
-        verify(3, getRequestedFor(urlPathEqualTo("/api/v2/product/737628064502")));
+        assertThatExceptionOfType(ProductLookupException.class)
+            .isThrownBy(() -> openFoodFactsAdapter.getProductByBarcode("737628064502"))
+            .satisfies(ex -> assertThat(ex.reason()).isEqualTo(ReasonEnum.UNEXPECTED));
+        verify(1, getRequestedFor(urlPathEqualTo("/api/v2/product/737628064502")));
     }
 }

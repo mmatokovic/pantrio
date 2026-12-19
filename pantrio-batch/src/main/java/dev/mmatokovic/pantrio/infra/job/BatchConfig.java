@@ -4,6 +4,7 @@ import dev.mmatokovic.pantrio.domain.exception.NoSuchElementFoundException;
 import dev.mmatokovic.pantrio.domain.item.Item;
 import dev.mmatokovic.pantrio.domain.item.ItemRepository;
 import dev.mmatokovic.pantrio.domain.item.UnitEnum;
+import dev.mmatokovic.pantrio.domain.product.ProductLookupException;
 import dev.mmatokovic.pantrio.domain.product.ProductRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,7 +30,6 @@ import org.springframework.core.task.TaskExecutor;
 import org.springframework.resilience.InvocationRejectedException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.web.client.RestClientException;
 
 import javax.sql.DataSource;
 import java.time.Clock;
@@ -100,7 +100,7 @@ public class BatchConfig {
             .processor(processor)
             .writer(writer)
             .faultTolerant()
-            .skip(RestClientException.class, InvocationRejectedException.class)
+            .skip(ProductLookupException.class, InvocationRejectedException.class)
             .skipLimit(SKIP_LIMIT)
             .skipListener(new SkipListener<>() {
                 @Override

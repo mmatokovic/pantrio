@@ -2,6 +2,8 @@ package dev.mmatokovic.pantrio.infra.error;
 
 import dev.mmatokovic.pantrio.domain.exception.ConflictException;
 import dev.mmatokovic.pantrio.domain.exception.NoSuchElementFoundException;
+import dev.mmatokovic.pantrio.domain.product.ProductLookupException;
+import dev.mmatokovic.pantrio.domain.product.ProductLookupException.ReasonEnum;
 import jakarta.persistence.EntityNotFoundException;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
@@ -13,8 +15,6 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.resilience.InvocationRejectedException;
-import org.springframework.web.client.HttpServerErrorException;
-import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -137,25 +137,36 @@ class ErrorHandlerShould {
     }
 
     @Test
-    void handleUpstreamServerError_return502() {
+    void handleProductLookupFailure_return502_whenProviderFails() {
         var errorHandler = new ErrorHandler();
 
-        var response = errorHandler.handleUpstreamServerError(
-            new HttpServerErrorException(HttpStatus.INTERNAL_SERVER_ERROR), new ServletWebRequest(new MockHttpServletRequest()));
+        var response = errorHandler.handleProductLookupFailure(
+            new ProductLookupException(ReasonEnum.PROVIDER_FAILURE, "Provider failed"), new ServletWebRequest(new MockHttpServletRequest()));
 
         assertThat(response).isEqualTo(ResponseEntity.status(HttpStatus.BAD_GATEWAY)
             .body(new ErrorResponse(502, "External service returned an error", null)));
     }
 
     @Test
-    void handleResourceAccessError_return503() {
+    void handleProductLookupFailure_return503_whenProviderIsUnreachable() {
         var errorHandler = new ErrorHandler();
 
-        var response = errorHandler.handleResourceAccessError(
-            new ResourceAccessException("Connection refused"), new ServletWebRequest(new MockHttpServletRequest()));
+        var response = errorHandler.handleProductLookupFailure(
+            new ProductLookupException(ReasonEnum.UNREACHABLE, "Connection refused"), new ServletWebRequest(new MockHttpServletRequest()));
 
         assertThat(response).isEqualTo(ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
             .body(new ErrorResponse(503, "External service is unreachable", null)));
+    }
+
+    @Test
+    void handleProductLookupFailure_return500WithoutExposingUnexpectedDetails() {
+        var errorHandler = new ErrorHandler();
+
+        var response = errorHandler.handleProductLookupFailure(
+            new ProductLookupException(ReasonEnum.UNEXPECTED, "Provider details"), new ServletWebRequest(new MockHttpServletRequest()));
+
+        assertThat(response).isEqualTo(ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+            .body(new ErrorResponse(500, "Something went wrong", null)));
     }
 
     @Test
