@@ -12,6 +12,10 @@ import org.springframework.resilience.annotation.EnableResilientMethods;
 public class PantrioApplication {
 
     public static void main(String[] args) {
+        if (args.length == 1 && "migrate".equals(args[0])) {
+            SchemaMigration.run();
+            return;
+        }
         SpringApplication.run(PantrioApplication.class, args);
     }
 }

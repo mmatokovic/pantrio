@@ -78,7 +78,7 @@ services:
       context: ..
       dockerfile: Dockerfile
     restart: unless-stopped
-    stop_grace_period: 70s
+    stop_grace_period: 125s
     environment:
       - PANTRIO_DB_URL=${PANTRIO_DB_URL:-jdbc:oracle:thin:@oracle-db:1521/XEPDB1}
       - PANTRIO_DB_USER=${PANTRIO_DB_USER:-${APP_USER:-PANTRIO}}
@@ -87,23 +87,12 @@ services:
       - PANTRIO_USER_PASSWORD=${PANTRIO_USER_PASSWORD:-userpwd}
       - PANTRIO_PROMETHEUS_PASSWORD=${PANTRIO_PROMETHEUS_PASSWORD:-prometheus}
       - PANTRIO_BATCH_JOB_ENABLED=${PANTRIO_BATCH_JOB_ENABLED:-true}
-      - LOG_PATH=${LOG_PATH:-/opt/logs}
       - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
     ports:
       - '8081:8080'
-    volumes:
-      - app-logs:/opt/logs
-    healthcheck:
-      test: [ "CMD-SHELL", "wget -q --spider http://localhost:8080/actuator/health/liveness" ]
-      interval: 15s
-      timeout: 5s
-      retries: 3
-      start_period: 20s
 
 volumes:
   oracle-data:
     driver: local
   prometheus-data:
-    driver: local
-  app-logs:
     driver: local

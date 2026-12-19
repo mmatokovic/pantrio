@@ -30,8 +30,8 @@ set +a
 java -jar pantrio-app/target/pantrio-*.jar
 ```
 
-For an IDE run, import the root Maven project, run `PantrioApplication` in `pantrio-app`, and load the same environment variables. The sample config uses `localhost` and the
-`local` profile (console logging). Swagger UI is at `http://localhost:8080/swagger-ui.html`.
+For an IDE run, import the root Maven project, run `PantrioApplication` in `pantrio-app`, and load the same environment
+variables. The sample config uses `localhost`. Swagger UI is at `http://localhost:8080/swagger-ui.html`.
 
 ### Run the app in Docker Compose
 
@@ -51,8 +51,14 @@ Set `PANTRIO_BATCH_JOB_ENABLED=false` before starting Compose to disable schedul
 ./mvnw clean verify   # build, Checkstyle, Error Prone, unit + ArchUnit tests, Oracle integration tests
 ```
 
+## Deployment
+
+See the [release and operations guide](docs/deployment.md) for image promotion, one-off migrations, health probes,
+and rollback. Local development still runs Liquibase on application startup.
+
 ## HTTP logging
 
+Logs go to standard output in every environment. The container platform owns routing and retention.
 HTTP logs record the method, matched route (or `unmatched`), status and duration for inbound requests,
 and the upstream hostname, status and time to response headers for outbound calls. Durations use nanoseconds.
 Inbound responses include `X-Request-Id` for correlation on logged routes. HTTP logs do not capture bodies,

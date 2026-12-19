@@ -52,7 +52,7 @@ jobs:
             $services.app.environment.PANTRIO_BATCH_JOB_ENABLED == "false"
           ' >/dev/null
       - name: Build Docker image
-        run: docker build --tag pantrio:ci .
+        run: docker build --label "org.opencontainers.image.revision=${GITHUB_SHA}" --tag pantrio:ci .
       - name: Scan Docker image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -78,8 +78,24 @@ jobs:
           PANTRIO_BATCH_JOB_ENABLED: 'false'
           PANTRIO_USER_PASSWORD: SmokePantrio25Pass
         run: |
-          docker compose -p pantrio-smoke -f docker/compose.yaml -f docker/compose.ci.yaml \
-            up --no-build --wait --wait-timeout 240 app
+          compose=(docker compose -p pantrio-smoke -f docker/compose.yaml -f docker/compose.ci.yaml)
+          "${compose[@]}" up --no-build --wait --wait-timeout 240 oracle-db
+          "${compose[@]}" run --rm --no-deps -e PANTRIO_USER_PASSWORD= -e PANTRIO_PROMETHEUS_PASSWORD= \
+            -e PANTRIO_OPENFOODFACTS_HOST= -e OTEL_EXPORTER_OTLP_ENDPOINT= app migrate
+          if "${compose[@]}" run --rm --no-deps -e SPRING_DATASOURCE_URL=jdbc:invalid:pantrio-smoke \
+              app migrate >"${RUNNER_TEMP}/pantrio-migration-failure.log" 2>&1; then
+            echo "Migration unexpectedly succeeded with an invalid JDBC URL." >&2
+            exit 1
+          fi
+          grep -Fq 'jdbc:invalid:pantrio-smoke' "${RUNNER_TEMP}/pantrio-migration-failure.log" || {
+            cat "${RUNNER_TEMP}/pantrio-migration-failure.log"
+            exit 1
+          }
+          "${compose[@]}" up --no-build --wait --wait-timeout 240 app
+          for probe in liveness readiness; do
+            curl --fail-with-body --silent --show-error --max-time 10 \
+              "http://127.0.0.1:8081/actuator/health/${probe}" | jq -e '.status == "UP"' >/dev/null
+          done
           curl --fail-with-body --silent --show-error --max-time 10 \
             --user "user:${PANTRIO_USER_PASSWORD}" \
             'http://127.0.0.1:8081/api/v1/items?size=1' | jq -e 'type == "array"' >/dev/null
