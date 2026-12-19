@@ -1,7 +1,6 @@
 package dev.mmatokovic.pantrio.app.job;
 
 import dev.mmatokovic.pantrio.domain.exception.ConflictException;
-import dev.mmatokovic.pantrio.infra.job.JobAdmissionLock;
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -17,7 +16,9 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
 @Slf4j
@@ -26,10 +27,12 @@ import java.util.concurrent.locks.ReentrantLock;
 @RequiredArgsConstructor
 public class EnrichmentJobLauncher {
 
+    private static final Duration SUBMISSION_SHUTDOWN_WAIT = Duration.ofSeconds(5);
+
     private final Job generateItemEnrichmentJob;
     private final JobOperator jobOperator;
     private final JobRepository jobRepository;
-    private final JobAdmissionLock jobAdmissionLock;
+    private final JobAdmission jobAdmission;
     private final Clock clock;
     private final ReentrantLock submissionLock = new ReentrantLock();
     private volatile boolean acceptingStarts = true;
@@ -42,7 +45,7 @@ public class EnrichmentJobLauncher {
         }
         try {
             requireAcceptingStarts(jobName);
-            jobAdmissionLock.execute(jobName, () -> submit(jobName));
+            jobAdmission.execute(jobName, () -> submit(jobName));
         } finally {
             submissionLock.unlock();
         }
@@ -57,8 +60,16 @@ public class EnrichmentJobLauncher {
     void finishSubmissionBeforeExecutorCloses() {
         stopAcceptingStarts();
         // Wait for a launch that already passed admission, not for the async job itself.
-        submissionLock.lock();
-        submissionLock.unlock();
+        try {
+            if (submissionLock.tryLock(SUBMISSION_SHUTDOWN_WAIT.toMillis(), TimeUnit.MILLISECONDS)) {
+                submissionLock.unlock();
+            } else {
+                log.warn("Batch submission did not finish before its shutdown deadline");
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            log.warn("Interrupted while waiting for batch submission during shutdown");
+        }
     }
 
     private void requireAcceptingStarts(String jobName) {
@@ -68,6 +79,7 @@ public class EnrichmentJobLauncher {
     }
 
     private void submit(String jobName) {
+        requireAcceptingStarts(jobName);
         if (!jobRepository.findRunningJobExecutions(jobName).isEmpty()) {
             throw new ConflictException("Job " + jobName + " is already running");
         }
