@@ -37,13 +37,13 @@
         <archunit.version>1.5.1</archunit.version>
         <rest-assured.version>6.3.0</rest-assured.version>
         <wiremock.version>4.4.3</wiremock.version>
-        <checkstyle.version>14.4.0</checkstyle.version>
-        <error-prone.version>2.52.0</error-prone.version>
+        <checkstyle.version>14.5.0</checkstyle.version>
+        <error-prone.version>2.54.0</error-prone.version>
         <nullaway.version>0.14.4</nullaway.version>
         <!-- BooleanParameter: team does not use inline argument comments -->
         <!-- XepExcludedPaths: MapStruct implementations are generated code -->
         <error-prone.flags>-XepAllDisabledChecksAsWarnings -XepExcludedPaths:.*/target/generated-.*sources/.* -Xep:PrivateConstructorForUtilityClass:OFF -Xep:Var:OFF -Xep:IdentifierName:OFF -Xep:VarWithPrimitive:OFF -Xep:Java8ApiChecker:OFF -Xep:AddNullMarkedToClass:OFF -Xep:ImmutableMemberCollection:OFF -Xep:UnnecessarySemicolon:OFF -Xep:BooleanParameter:OFF -Xep:MissingJavadoc:OFF</error-prone.flags>
-        <failsafe.version>3.6.1</failsafe.version>
+        <failsafe.version>3.7.0</failsafe.version>
         <jacoco.version>0.8.16</jacoco.version>
         <argLine/>
     </properties>
