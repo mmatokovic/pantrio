@@ -55,8 +55,13 @@ Set `PANTRIO_BATCH_JOB_ENABLED=false` before starting Compose to disable schedul
 
 Scheduled and manual starts share a database admission lock. A competing manual request receives 409;
 a competing Quartz trigger is skipped. Jobs that were already accepted can drain on a normal shutdown.
-Allow enough platform grace for the HTTP shutdown phase (up to 60 seconds) and the Batch worker drain
-(up to 55 seconds before database resources are closed).
+Allow enough platform grace for the HTTP shutdown phase (up to 60 seconds), finish submitting an already
+admitted launch (up to 5 seconds), and drain the Batch worker (up to 55 seconds before database resources close).
+Treat a forced platform kill after those waits as abrupt termination, not a successful drain.
+
+When first deploying this lock, stop all old batch-capable replicas and block manual job starts until the
+new migration and application are in place. Old versions bypass the lock. Setting
+`PANTRIO_BATCH_JOB_ENABLED=false` only disables Quartz scheduling, not the manual HTTP trigger.
 
 An abrupt stop can leave a Batch execution in `STARTING`, `STARTED`, or `STOPPING`. Subsequent launches
 intentionally stay blocked: elapsed time is not proof the old worker has stopped. Confirm that the worker
