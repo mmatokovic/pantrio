@@ -81,11 +81,12 @@ services:
     stop_grace_period: 70s
     environment:
       - PANTRIO_DB_URL=${PANTRIO_DB_URL:-jdbc:oracle:thin:@oracle-db:1521/XEPDB1}
-      - PANTRIO_DB_USER=${PANTRIO_DB_USER:-PANTRIO}
-      - PANTRIO_DB_PASS=${PANTRIO_DB_PASS:-"oraclepwd123"}
+      - PANTRIO_DB_USER=${PANTRIO_DB_USER:-${APP_USER:-PANTRIO}}
+      - PANTRIO_DB_PASS=${PANTRIO_DB_PASS:-${APP_USER_PASSWORD:-oraclepwd123}}
       - PANTRIO_OPENFOODFACTS_HOST=${PANTRIO_OPENFOODFACTS_HOST:-https://world.openfoodfacts.org/api/v2}
       - PANTRIO_USER_PASSWORD=${PANTRIO_USER_PASSWORD:-userpwd}
       - PANTRIO_PROMETHEUS_PASSWORD=${PANTRIO_PROMETHEUS_PASSWORD:-prometheus}
+      - PANTRIO_BATCH_JOB_ENABLED=${PANTRIO_BATCH_JOB_ENABLED:-true}
       - LOG_PATH=${LOG_PATH:-/opt/logs}
       - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
     ports:

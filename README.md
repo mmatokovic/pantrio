@@ -6,23 +6,44 @@ Pantrio helps you manage pantry inventory with modern practices, using CQRS at t
 
 ## Running locally
 
-Requires JDK 25 and Docker.
+Install JDK 25 and Docker with the Compose plugin. Run the commands from the repository root.
+
+### Run the JVM on the host
 
 ```bash
-cd docker
-docker-compose -f compose.yaml up
+docker compose -f docker/compose.yaml up -d --wait oracle-db zipkin otel-collector
+cp .env.example .env.local
+# Set PANTRIO_USER_PASSWORD and PANTRIO_PROMETHEUS_PASSWORD in .env.local.
+set -a
+. ./.env.local
+set +a
+./mvnw spring-boot:run
 ```
 
-Start the app from the IDE or with `./mvnw spring-boot:run`, with the variables from `.env.example` set and the
-`local` profile active (`SPRING_PROFILES_ACTIVE=local` logs to the console only).
+For an IDE run, load the same variables into its run configuration. The sample config uses `localhost` and the
+`local` profile (console logging). Swagger UI is at `http://localhost:8080/swagger-ui.html`.
+
+### Run the app in Docker Compose
+
+Use a fresh shell without the host JVM environment sourced. The Dockerfile packages an existing Maven JAR.
 
 ```bash
-./mvnw clean verify   # build, checkstyle, Error Prone, unit + ArchUnit tests, integration tests
+./mvnw -DskipTests package
+docker compose -f docker/compose.yaml up -d --build --wait
+```
+
+Swagger UI is at `http://localhost:8081/swagger-ui.html`. The Compose defaults are for local development only.
+Set `PANTRIO_BATCH_JOB_ENABLED=false` before starting Compose to disable scheduled enrichment.
+
+### Verify the build
+
+```bash
+./mvnw clean verify   # build, Checkstyle, Error Prone, unit + ArchUnit tests, Oracle integration tests
 ```
 
 ## Endpoints
 
-Endpoints are versioned in the path (`/api/v1/...`, `/api/v2/...`, Spring Framework 7 API versioning); an unsupported version, or a path that does not exist in that version, answers 400. v2 is v1 with two differences: `PUT /api/v2/items/{id}` replaces the whole item (fields left out are cleared, v1 keeps them), and `GET /pull/{barcode}` is gone (use `/products/{barcode}`). An unknown `sort` property answers 400. Swagger UI is at `/swagger-ui.html` and the OpenAPI document at `/v3/api-docs` (no auth). All endpoints need HTTP Basic auth as `user` / `PANTRIO_USER_PASSWORD` (role ADMIN): no credentials answer 401, the `prometheus` user (role METRICS, `/actuator/prometheus` only) answers 403. An update that races another one answers 409. List endpoints return at most 100 entries per page (`size` above that is capped). Errors are `{"status", "message", "errors": [{"field", "detail"}]}` (`ErrorResponse`).
+Endpoints are versioned in the path (`/api/v1/...`, `/api/v2/...`, Spring Framework 7 API versioning); an unsupported version, or a path that does not exist in that version, answers 400. v2 is v1 with two differences: `PUT /api/v2/items/{id}` replaces the whole item (omitted optional fields are cleared, v1 keeps them; both versions require `name`), and `GET /pull/{barcode}` is gone (use `/products/{barcode}`). An unknown `sort` property answers 400. Swagger UI is at `/swagger-ui.html` and the OpenAPI document at `/v3/api-docs` (no auth). All endpoints need HTTP Basic auth as `user` / `PANTRIO_USER_PASSWORD` (role ADMIN): no credentials answer 401, the `prometheus` user (role METRICS, `/actuator/prometheus` only) answers 403. An update that races another one answers 409. The top-level `/items` and `/storages` lists return at most 100 entries per page (`size` above that is capped). Errors are `{"status", "message", "errors": [{"field", "detail"}]}` (`ErrorResponse`).
 
 | Method | Path | Success | Errors | What it does |
 |---|---|---|---|---|

@@ -6,6 +6,7 @@ target/
 docker/grafana/*.db
 
 *.env
+.env.local
 
 ### STS ###
 .apt_generated
