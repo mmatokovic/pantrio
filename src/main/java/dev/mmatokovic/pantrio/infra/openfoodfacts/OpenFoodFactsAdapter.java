@@ -49,8 +49,11 @@ public class OpenFoodFactsAdapter implements ProductRepository {
                 })
             .body(OpenFoodFactsProductResponse.class);
 
-        if (response == null || response.status() == null || response.status() == 0) {
+        if (response != null && Integer.valueOf(0).equals(response.status())) {
             throw new NoSuchElementFoundException("Product " + barcode + " not found");
+        }
+        if (response == null || !Integer.valueOf(1).equals(response.status()) || response.product() == null) {
+            throw new HttpServerErrorException(HttpStatus.BAD_GATEWAY, "Incomplete response from OpenFoodFacts");
         }
         return openFoodFactsMapper.toDomain(response);
     }

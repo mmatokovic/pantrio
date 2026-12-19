@@ -16,6 +16,7 @@ import org.quartz.TriggerKey;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.JobExecutionException;
 import org.springframework.batch.core.job.parameters.JobParametersBuilder;
+import org.springframework.batch.core.launch.JobExecutionAlreadyRunningException;
 import org.springframework.batch.core.launch.JobExecutionNotRunningException;
 import org.springframework.batch.core.launch.JobOperator;
 import org.springframework.batch.core.repository.JobRepository;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Date;
 
 @Slf4j
 @Service
@@ -47,6 +49,8 @@ public class JobManagementServiceImpl implements JobManagementService {
             .toJobParameters();
         try {
             jobOperator.start(generateItemEnrichmentJob, jobParameters);
+        } catch (JobExecutionAlreadyRunningException e) {
+            throw new ConflictException("Job " + jobName + " is already running");
         } catch (JobExecutionException e) {
             throw new JobManagementException("Job " + jobName + " could not be started", e);
         }
@@ -78,10 +82,21 @@ public class JobManagementServiceImpl implements JobManagementService {
             if (!(scheduler.getTrigger(triggerKey) instanceof CronTrigger existingTrigger)) {
                 throw new NoSuchElementFoundException("Cron trigger " + triggerName + " not found");
             }
+            var now = Date.from(clock.instant());
             var newTrigger = existingTrigger.getTriggerBuilder()
-                .withSchedule(CronScheduleBuilder.cronSchedule(cron).withMisfireHandlingInstructionDoNothing())
+                .startAt(now)
+                .withSchedule(CronScheduleBuilder.cronSchedule(cron)
+                    .inTimeZone(existingTrigger.getTimeZone())
+                    .withMisfireHandlingInstructionDoNothing())
                 .build();
-            return LocalDateTime.ofInstant(scheduler.rescheduleJob(triggerKey, newTrigger).toInstant(), clock.getZone());
+            if (newTrigger.getFireTimeAfter(now) == null) {
+                throw new InvalidRequestException("Cron expression has no future fire time: " + cron);
+            }
+            var nextFireTime = scheduler.rescheduleJob(triggerKey, newTrigger);
+            if (nextFireTime == null) {
+                throw new NoSuchElementFoundException("Cron trigger " + triggerName + " not found");
+            }
+            return LocalDateTime.ofInstant(nextFireTime.toInstant(), clock.getZone());
         } catch (SchedulerException e) {
             throw new JobManagementException("Trigger " + triggerName + " could not be rescheduled", e);
         }
