@@ -16,6 +16,7 @@ import org.quartz.TriggerKey;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.resilience.InvocationRejectedException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
@@ -148,6 +149,38 @@ class JobManagementControllerIT extends BaseIntegrationTest {
         assertThat(items).containsExactly(
             Map.of("ID", BigDecimal.ONE, "NAME", "Pasta", "PICTURE_URL", "https://example.com/pasta.jpg", "UNIT", "G"),
             mapWithNulls(BigDecimal.TWO, "Homemade jam"));
+    }
+
+    @Test
+    void executeJob_skipsThrottledItemWithoutMarkingItAndEnrichesRemainingItems() {
+        jdbcTemplate.execute("DELETE FROM ITEM_INSTANCE");
+        jdbcTemplate.execute("DELETE FROM ITEMS");
+        jdbcTemplate.update("INSERT INTO items (id, name, barcode, created_at) VALUES (1, 'Jam', '000000000000', CURRENT_TIMESTAMP)");
+        jdbcTemplate.update("INSERT INTO items (id, name, barcode, created_at) VALUES (2, 'Unknown', '737628064502', CURRENT_TIMESTAMP)");
+        when(productRepository.getProductByBarcode("000000000000"))
+            .thenThrow(new InvocationRejectedException("OpenFoodFacts concurrency limit reached", productRepository));
+        when(productRepository.getProductByBarcode("737628064502"))
+            .thenReturn(new Product("737628064502", "Pasta", 500L, "g", "https://example.com/pasta.jpg"));
+        var previousExecutionId = jdbcTemplate.queryForObject("SELECT COALESCE(MAX(job_execution_id), 0) FROM batch_job_execution", Long.class);
+
+        RestAssured.given()
+            .auth().basic(USER_NAME, USER_PWD)
+            .when()
+            .post("/api/v1/pull/job")
+            .then()
+            .statusCode(HttpStatus.ACCEPTED.value());
+
+        var statuses = await().atMost(Duration.ofSeconds(30)).until(
+            () -> jdbcTemplate.queryForList(
+                "SELECT status FROM batch_job_execution WHERE job_execution_id > ? AND end_time IS NOT NULL",
+                String.class, previousExecutionId),
+            completedExecutions -> !completedExecutions.isEmpty());
+        assertThat(statuses).containsExactly("COMPLETED");
+        assertThat(jdbcTemplate.queryForList(
+            "SELECT process_skip_count FROM batch_step_execution WHERE job_execution_id > ?", Long.class, previousExecutionId))
+            .containsExactly(1L);
+        assertThat(jdbcTemplate.queryForList("SELECT name FROM items WHERE enriched_at IS NULL", String.class)).containsExactly("Jam");
+        assertThat(jdbcTemplate.queryForList("SELECT name FROM items WHERE enriched_at IS NOT NULL", String.class)).containsExactly("Pasta");
     }
 
     @Test
