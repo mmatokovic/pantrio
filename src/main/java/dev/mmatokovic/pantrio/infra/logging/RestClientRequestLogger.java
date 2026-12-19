@@ -21,7 +21,7 @@ public final class RestClientRequestLogger implements ClientHttpRequestIntercept
             var response = execution.execute(request, body);
             try {
                 var status = response.getStatusCode();
-                var event = status.is5xxServerError() ? log.atError() : status.is4xxClientError() ? log.atWarn() : log.atInfo();
+                var event = HttpLoggingUtils.eventForStatus(log, status.value());
                 event
                     .addKeyValue("server.address", request.getURI().getHost())
                     .addKeyValue("http.status_code", status.value())

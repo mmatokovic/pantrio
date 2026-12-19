@@ -70,7 +70,7 @@ final class HttpLoggingFilter extends OncePerRequestFilter {
     }
 
     private static void logExchange(HttpServletRequest request, int status, long durationNanos) {
-        var event = status >= 500 ? log.atError() : status >= 400 ? log.atWarn() : log.atInfo();
+        var event = HttpLoggingUtils.eventForStatus(log, status);
         event
             .addKeyValue("http.route", route(request))
             .addKeyValue("http.status_code", status)
