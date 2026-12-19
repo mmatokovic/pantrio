@@ -7,6 +7,10 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      release_version:
+        description: Optional release version (MAJOR.MINOR.PATCH, manual main runs only)
+        type: string
+        default: ''
       retain_image:
         description: Keep the tested image archive for three days
         type: boolean
@@ -31,18 +35,69 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Resolve release version
+        id: release
+        shell: bash
+        env:
+          REQUESTED_RELEASE_VERSION: ${{ inputs.release_version }}
+          RETAIN_IMAGE: ${{ inputs.retain_image }}
+        run: |
+          revision="$(bash .github/scripts/resolve-release-version.sh \
+            "${GITHUB_EVENT_NAME}" "${GITHUB_REF}" "$REQUESTED_RELEASE_VERSION" "$RETAIN_IMAGE")"
+          printf 'version=%s\n' "$revision" >> "$GITHUB_OUTPUT"
       - name: Set up JDK
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: '25'
           distribution: 'temurin'
           cache: maven
+      - name: Verify release guards and reactor packaging
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: python3 .github/scripts/verify-ci-revision.py probe "$RELEASE_VERSION"
       - name: Build with Maven
-        run: ./mvnw -B clean verify --file pom.xml
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          maven_args=()
+          if [[ -n "$RELEASE_VERSION" ]]; then
+            maven_args+=("-Drevision=$RELEASE_VERSION")
+          fi
+          ./mvnw -B clean verify --file pom.xml "${maven_args[@]}"
+          python3 .github/scripts/verify-ci-revision.py check "$RELEASE_VERSION"
+      - name: Identify the executable JAR and version
+        id: package
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          shopt -s nullglob
+          app_jars=()
+          for archive in pantrio-app/target/pantrio-*-exec.jar; do
+            jar --list --file "$archive" >"${RUNNER_TEMP}/pantrio-jar-entries.txt"
+            if grep -Fqx 'BOOT-INF/classes/dev/mmatokovic/pantrio/PantrioApplication.class' "${RUNNER_TEMP}/pantrio-jar-entries.txt"; then
+              app_jars+=("$archive")
+            fi
+          done
+          if (( ${#app_jars[@]} != 1 )); then
+            echo "Expected exactly one executable Pantrio JAR." >&2
+            exit 1
+          fi
+          version="${app_jars[0]#pantrio-app/target/pantrio-}"
+          version="${version%.jar}"
+          version="${version%-exec}"
+          if [[ -n "$RELEASE_VERSION" && "$version" != "$RELEASE_VERSION" ]]; then
+            echo "Executable JAR version does not match release_version." >&2
+            exit 1
+          fi
+          printf 'jar=%s\nversion=%s\n' "${app_jars[0]}" "$version" >> "$GITHUB_OUTPUT"
       - name: Verify executable JAR includes the library modules
         shell: bash
+        env:
+          APP_JAR: ${{ steps.package.outputs.jar }}
         run: |
-          jar --list --file pantrio-app/target/pantrio-*-exec.jar > app-jar-entries.txt
+          jar --list --file "$APP_JAR" > app-jar-entries.txt
           grep -Eq '^BOOT-INF/lib/pantrio-batch-[^/]+\.jar$' app-jar-entries.txt
           grep -Eq '^BOOT-INF/lib/pantrio-domain-[^/]+\.jar$' app-jar-entries.txt
           grep -Eq '^BOOT-INF/lib/pantrio-liquibase-[^/]+\.jar$' app-jar-entries.txt
@@ -59,7 +114,13 @@ jobs:
             $services.app.environment.PANTRIO_BATCH_JOB_ENABLED == "false"
           ' >/dev/null
       - name: Build Docker image
-        run: docker build --label "org.opencontainers.image.revision=${GITHUB_SHA}" --tag pantrio:ci .
+        env:
+          APP_JAR: ${{ steps.package.outputs.jar }}
+          IMAGE_VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          docker build --build-arg "JAR_FILE=$APP_JAR" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --label "org.opencontainers.image.version=$IMAGE_VERSION" --tag pantrio:ci .
       - name: Scan Docker image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -127,10 +188,14 @@ jobs:
         run: |
           docker compose -p pantrio-smoke -f docker/compose.yaml -f docker/compose.ci.yaml down --volumes --timeout 10
       - name: Archive the tested image
-        if: success() && github.event_name == 'workflow_dispatch' && inputs.retain_image && github.ref == 'refs/heads/main'
+        if: success() && github.event_name == 'workflow_dispatch' && inputs.retain_image && github.ref == 'refs/heads/main' && steps.release.outputs.version != ''
         timeout-minutes: 3
         shell: bash
+        env:
+          IMAGE_VERSION: ${{ steps.package.outputs.version }}
         run: |
+          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' pantrio:ci)" = "${GITHUB_SHA}"
+          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' pantrio:ci)" = "$IMAGE_VERSION"
           image_size="$(docker image inspect --format '{{.Size}}' pantrio:ci)"
           if (( image_size > 768 * 1024 * 1024 )); then
             echo "Tested image is too large to archive (limit: 768 MiB before compression)." >&2
@@ -146,12 +211,13 @@ jobs:
           sha256sum pantrio-image.tar.gz > pantrio-image.tar.gz.sha256
           docker image inspect --format '{{.Id}}' pantrio:ci > image-id.txt
           printf '%s\n' "${GITHUB_SHA}" > source-revision.txt
+          printf '%s\n' "$IMAGE_VERSION" > version.txt
       - name: Retain the tested image archive
-        if: success() && github.event_name == 'workflow_dispatch' && inputs.retain_image && github.ref == 'refs/heads/main'
+        if: success() && github.event_name == 'workflow_dispatch' && inputs.retain_image && github.ref == 'refs/heads/main' && steps.release.outputs.version != ''
         timeout-minutes: 3
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: pantrio-image-${{ github.sha }}
+          name: pantrio-image-${{ steps.package.outputs.version }}-${{ github.sha }}
           path: ${{ runner.temp }}/pantrio-release/
           if-no-files-found: error
           retention-days: 3
