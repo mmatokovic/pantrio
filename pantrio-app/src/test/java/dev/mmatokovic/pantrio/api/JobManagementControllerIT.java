@@ -189,6 +189,8 @@ class JobManagementControllerIT extends BaseIntegrationTest {
 
     @Test
     void executeJob_returns409WithoutCreatingExecution_whenAnotherSessionHoldsAdmission() throws Exception {
+        jdbcTemplate.execute("DELETE FROM ITEM_INSTANCE");
+        jdbcTemplate.execute("DELETE FROM ITEMS");
         var previousExecutionCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM batch_job_execution", Long.class);
         try (var otherReplica = dataSource.getConnection();
              var statement = otherReplica.prepareStatement("SELECT job_name FROM pantrio_job_admission WHERE job_name = ? FOR UPDATE")) {
@@ -223,6 +225,9 @@ class JobManagementControllerIT extends BaseIntegrationTest {
 
         await().atMost(Duration.ofSeconds(30)).until(() -> jobRepository.findRunningJobExecutions(JOB_NAME).isEmpty());
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM batch_job_execution", Long.class)).isEqualTo(previousExecutionCount + 1);
+        assertThat(jdbcTemplate.queryForObject(
+            "SELECT status FROM batch_job_execution WHERE job_execution_id = (SELECT MAX(job_execution_id) FROM batch_job_execution)",
+            String.class)).isEqualTo("COMPLETED");
     }
 
     @Test
