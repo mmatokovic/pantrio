@@ -17,7 +17,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
-import org.springframework.resilience.InvocationRejectedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -74,13 +73,9 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
         return switch (ex.reason()) {
             case PROVIDER_FAILURE -> respond(ex, HttpStatus.BAD_GATEWAY, "External service returned an error", request);
             case UNREACHABLE -> respond(ex, HttpStatus.SERVICE_UNAVAILABLE, "External service is unreachable", request);
+            case CAPACITY -> respond(ex, HttpStatus.SERVICE_UNAVAILABLE, "External service is busy, try again later", request);
             case UNEXPECTED -> handleGlobalException(ex, request);
         };
-    }
-
-    @ExceptionHandler(InvocationRejectedException.class)
-    @Nullable ResponseEntity<Object> handleInvocationRejected(InvocationRejectedException ex, WebRequest request) {
-        return respond(ex, HttpStatus.SERVICE_UNAVAILABLE, "External service is busy, try again later", request);
     }
 
     @ExceptionHandler(PropertyReferenceException.class)

@@ -21,6 +21,7 @@ public final class ProductLookupException extends RuntimeException {
     public enum ReasonEnum {
         PROVIDER_FAILURE,
         UNREACHABLE,
+        CAPACITY,
         UNEXPECTED
     }
 }

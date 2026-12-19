@@ -14,7 +14,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.resilience.InvocationRejectedException;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -116,11 +115,11 @@ class ErrorHandlerShould {
     }
 
     @Test
-    void handleInvocationRejected_return503() {
+    void handleProductLookupFailure_return503_whenProviderIsAtCapacity() {
         var errorHandler = new ErrorHandler();
 
-        var response = errorHandler.handleInvocationRejected(
-            new InvocationRejectedException("Concurrency limit reached", new Object()), new ServletWebRequest(new MockHttpServletRequest()));
+        var response = errorHandler.handleProductLookupFailure(
+            new ProductLookupException(ReasonEnum.CAPACITY, "Concurrency limit reached"), new ServletWebRequest(new MockHttpServletRequest()));
 
         assertThat(response).isEqualTo(ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
             .body(new ErrorResponse(503, "External service is busy, try again later", null)));

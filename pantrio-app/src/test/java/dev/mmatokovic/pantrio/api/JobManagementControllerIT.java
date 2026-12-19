@@ -20,7 +20,6 @@ import org.quartz.TriggerKey;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
-import org.springframework.resilience.InvocationRejectedException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
@@ -191,7 +190,7 @@ class JobManagementControllerIT extends BaseIntegrationTest {
 
     private static Stream<RuntimeException> deferredLookupFailures() {
         return Stream.of(
-            new InvocationRejectedException("OpenFoodFacts concurrency limit reached", new Object()),
+            new ProductLookupException(ReasonEnum.CAPACITY, "OpenFoodFacts concurrency limit reached"),
             new ProductLookupException(ReasonEnum.PROVIDER_FAILURE, "OpenFoodFacts request failed"));
     }
 
