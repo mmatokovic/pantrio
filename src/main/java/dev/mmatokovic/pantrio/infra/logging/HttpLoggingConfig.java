@@ -17,7 +17,7 @@ class HttpLoggingConfig {
     }
 
     @Bean
-    RestClientRequestLogger restClientRequestLogger(HttpLoggingProperties httpLoggingProperties) {
-        return new RestClientRequestLogger(httpLoggingProperties);
+    RestClientRequestLogger restClientRequestLogger() {
+        return new RestClientRequestLogger();
     }
 }
