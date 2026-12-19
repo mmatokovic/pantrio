@@ -12,4 +12,5 @@
     <include file="liquibase.spring.batch.init.xml" relativeToChangelogFile="true"/>
     <include file="liquibase.quartz.init.xml" relativeToChangelogFile="true"/>
     <include file="liquibase.items.enrichment.xml" relativeToChangelogFile="true"/>
+    <include file="liquibase.sequences.align.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>
