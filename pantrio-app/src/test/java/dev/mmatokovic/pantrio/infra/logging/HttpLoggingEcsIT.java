@@ -8,9 +8,11 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.context.TestPropertySource;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
+import java.util.List;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
@@ -43,17 +45,16 @@ class HttpLoggingEcsIT extends BaseIntegrationTest {
             .header("X-Request-Id", requestId);
 
         // The response can reach the client before the servlet filter writes its completion event.
-        var stdout = await().atMost(Duration.ofSeconds(5)).until(output::getOut,
-            content -> content.lines().anyMatch(line -> line.contains(requestId)
-                && line.contains("\"message\":\"HTTP request completed\"") && line.endsWith("}")));
         var mapper = JsonMapper.shared();
-        var events = stdout.lines()
-            .filter(line -> line.startsWith("{"))
-            .map(mapper::readTree)
-            .filter(event -> requestId.equals(event.at("/http/request/id").asString()))
-            .toList();
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(requestEvents(output.getOut(), mapper, requestId))
+            .as("ECS completion for request %s", requestId)
+            .filteredOn(HttpLoggingEcsIT::isInboundCompletion)
+            .singleElement());
+
+        var stdout = output.getOut();
+        var events = requestEvents(stdout, mapper, requestId);
         var inbound = events.stream()
-            .filter(event -> "HTTP request completed".equals(event.path("message").asString()))
+            .filter(HttpLoggingEcsIT::isInboundCompletion)
             .findFirst().orElseThrow();
         var traceId = inbound.at("/trace/id").asString();
         var serverSpanId = inbound.at("/span/id").asString();
@@ -61,7 +62,7 @@ class HttpLoggingEcsIT extends BaseIntegrationTest {
         assertThat(serverSpanId).matches("[0-9a-f]{16}");
 
         assertThat(events)
-            .filteredOn(event -> "HTTP request completed".equals(event.path("message").asString()))
+            .filteredOn(HttpLoggingEcsIT::isInboundCompletion)
             .singleElement()
             .satisfies(event -> {
                 assertThat(event.path("@timestamp").asString()).isNotBlank();
@@ -96,5 +97,17 @@ class HttpLoggingEcsIT extends BaseIntegrationTest {
         assertThat(stdout).doesNotContain(
             "private-upstream-body-marker", "private-query-marker", "private-header-marker", "dXNlcjp1c2VycHdk",
             "/api/v1/products/737628064502", "/api/v2/product/737628064502");
+    }
+
+    private static List<JsonNode> requestEvents(String stdout, JsonMapper mapper, String requestId) {
+        return stdout.lines()
+            .filter(line -> line.startsWith("{") && line.endsWith("}"))
+            .map(mapper::readTree)
+            .filter(event -> requestId.equals(event.at("/http/request/id").asString()))
+            .toList();
+    }
+
+    private static boolean isInboundCompletion(JsonNode event) {
+        return "HTTP request completed".equals(event.path("message").asString());
     }
 }
