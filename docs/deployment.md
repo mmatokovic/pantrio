@@ -1,14 +1,20 @@
 # Release and operations
 
-## Build and promote
+## Trunk-based builds and releases
 
-Build and test the executable JAR with `./mvnw clean verify`, then build the image from that artifact:
+`main` is the only integration and release branch. Use short-lived branches and pull requests with green
+CI, then merge back to `main`. Do not keep a separate `develop` branch or cut a long-lived release branch.
+Ordinary PR builds and pushes to `main` use the Maven Wrapper (3.10.3) and default reactor revision
+`0.0.1-SNAPSHOT`; no Maven 4 upgrade is required. The root POM owns `${revision}`, module parent references
+use that same expression, and reactor dependencies use `${project.version}`. Maven installs consumable
+POMs with the generated versions resolved rather than writing unresolved placeholders.
 
-```bash
-docker build --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" --tag pantrio:release .
-```
+Run `./mvnw clean verify` for the default build. Locally, `./mvnw -Drevision=1.2.3 clean verify` verifies
+a version override without publishing or deploying anything. The release handoff in GitHub is manual on
+`main`; tags and other branches are not release inputs or deployment triggers.
 
-CI builds, scans and smoke-tests the same image against Oracle. It does not publish to a registry or deploy.
+CI packages, scans and smoke-tests one exact image against Oracle. It labels the image with the packaged
+application version and source commit. It does not publish to a registry or deploy.
 An authorized release pipeline should publish the successfully tested artifact once and record the full
 `registry/repository@sha256:…` reference, source commit, and deployment configuration revision. Promote
 that digest unchanged through environments: do not rebuild or deploy a floating tag. Keep deploy-specific
@@ -17,10 +23,13 @@ The Docker Compose file in this repo is a development setup, not a production de
 
 ### Handoff from CI
 
-Run **CI** manually on `main` with **retain_image** enabled. On a successful run the build, scan,
-migration, Oracle API and in-flight shutdown checks have already used the same image. The run offers
-`pantrio-image-<commit>` for three days. Regular pushes and pull requests do not retain image archives.
-CI adds no registry credentials and never publishes or deploys.
+Run **CI** manually on `main` with a stable **release_version** such as `1.2.3` and **retain_image** enabled.
+The version is optional if you do not retain an image: leave it empty for a snapshot build, or provide it
+without retention to test a specific release version. A handoff without a version, or a release version
+on a non-`main` ref, fails before packaging. The build, scan, migration, Oracle API and in-flight shutdown
+checks use the same image. A successful handoff offers `pantrio-image-<version>-<commit>` for three days.
+Regular pushes and pull requests do not retain image archives. CI adds no registry credentials and never
+publishes or deploys.
 
 Download and unpack the artifact, then verify the archive and loaded image before tagging it:
 
@@ -29,13 +38,14 @@ sha256sum --check pantrio-image.tar.gz.sha256
 docker image load --input pantrio-image.tar.gz
 test "$(docker image inspect --format '{{.Id}}' pantrio:ci)" = "$(cat image-id.txt)"
 test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' pantrio:ci)" = "$(cat source-revision.txt)"
+test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' pantrio:ci)" = "$(cat version.txt)"
 ```
 
 An authorized publishing operator can then tag the verified local image with the approved registry's
 repository and a unique revision tag, push it once, and record the registry's resulting digest:
 
 ```bash
-release_tag="${PANTRIO_REGISTRY_REPOSITORY}:$(cat source-revision.txt)"
+release_tag="${PANTRIO_REGISTRY_REPOSITORY}:$(cat version.txt)-$(cat source-revision.txt)"
 docker image tag pantrio:ci "$release_tag"
 docker image push "$release_tag"
 docker buildx imagetools inspect "$release_tag"

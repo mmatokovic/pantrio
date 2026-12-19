@@ -6,7 +6,7 @@
     <parent>
         <groupId>dev.mmatokovic</groupId>
         <artifactId>pantrio-parent</artifactId>
-        <version>0.0.1-SNAPSHOT</version>
+        <version>${revision}</version>
     </parent>
     <artifactId>pantrio</artifactId>
     <name>pantrio</name>
