@@ -15,19 +15,13 @@ Always use the Maven wrapper, not a local Maven installation. All examples below
 ./mvnw test
 
 # Run a single unit test class
-./mvnw test -Dtest=ItemServiceImplShould
+./mvnw -pl pantrio-app -am test -Dtest=ItemServiceImplShould -Dsurefire.failIfNoSpecifiedTests=false
 
 # Run integration tests (pattern: **/*IT.java) — needs Docker for the Oracle Testcontainer
 ./mvnw verify
 
-# Run a single integration test class
-./mvnw verify -Dit.test=ItemControllerIT
-
 # Check code style
 ./mvnw checkstyle:check
-
-# Validate Liquibase changesets
-./mvnw liquibase:validate
 
 # Inspect dependency tree / unused deps
 ./mvnw dependency:tree
@@ -36,8 +30,7 @@ Always use the Maven wrapper, not a local Maven installation. All examples below
 # Check for available dependency updates
 ./mvnw versions:display-dependency-updates
 
-# Generate OpenAPI docs
-./mvnw clean verify springdoc-openapi:generate
+
 ```
 
 Always run `./mvnw clean verify` before saying something works. If `clean` fails with "Failed to delete … target", the IDE holds `target/` open — ask the user to close it or delete `target/`; don't work around it.
@@ -50,11 +43,19 @@ The full Compose stack runs the app image, Prometheus, Grafana, and Keycloak (no
 
 For Testcontainers reuse (faster integration tests locally), add `testcontainers.reuse.enable=true` to `~/.testcontainers.properties`.
 
-The primary config file is `src/main/resources/application.properties`. Key property prefixes: `spring.datasource.*`, `security.user.*`, `security.prometheus.*`, `openfoodfacts.*`, `batch.job.*`, `pantrio.logging.http.*`, `spring.quartz.*`, `spring.batch.*`. Environment-specific values are `${ENV_VAR}`; secrets never get a default.
+The primary config file is `pantrio-app/src/main/resources/application.properties`. Key property prefixes: `spring.datasource.*`, `security.user.*`, `security.prometheus.*`, `openfoodfacts.*`, `batch.job.*`, `pantrio.logging.http.*`, `spring.quartz.*`, `spring.batch.*`. Environment-specific values are `${ENV_VAR}`; secrets never get a default.
 
 ## Architecture
 
 Pantrio is a Spring Boot 4.2 / Java 25 pantry inventory management app. It applies **CQRS at the API layer** — controllers expose separate command (mutating) and query (read) operations. It is an API only, with no UI. It follows the Crosig integration-team conventions (the team's `spring-boot` skill; the `household` service is the reference implementation).
+
+### Maven modules
+
+The root POM builds three modules. `pantrio-app` is the only executable artifact and contains the HTTP,
+logging, OpenFoodFacts adapter, Oracle/Liquibase configuration, and full application integration tests.
+`pantrio-batch` has the scheduler, enrichment job and job management use case, and depends only on
+`pantrio-domain` for Pantrio types. The domain module holds the shared repository contracts and models.
+The application depends on both libraries; neither library depends on the executable module.
 
 ### Package layout (`dev.mmatokovic.pantrio`)
 
@@ -63,9 +64,9 @@ Pantrio is a Spring Boot 4.2 / Java 25 pantry inventory management app. It appli
 | `api/` | REST controllers — `ItemController`, `StorageController`, `ProductController`, `JobManagementController`; methods return `ResponseEntity` |
 | `app/` | `*Service` interface + `*ServiceImpl` in the same package, MapStruct mappers (sub-packages: `item`, `storage`, `product`, `job`) |
 | `domain/` | JPA entities, repository interfaces (ports), request/response records, validation (sub-packages: `item`, `storage`, `instance`, `product`, `validation`) |
-| `infra/` | All infrastructure concerns: `config`, `error`, `exception`, `jackson`, `job`, `logging`, `openfoodfacts`, `rest`, `security`, `web` |
+| `infra/` | All infrastructure concerns: `config`, `error`, `jackson`, `job`, `logging`, `openfoodfacts`, `rest`, `security`, `web` |
 
-Test packages mirror production packages exactly (e.g. `infra/job/BatchConfigShould` lives in `src/test/.../infra/job/`).
+Test packages mirror production packages in each module. Cross-module application tests run in `pantrio-app`.
 
 ### Key infrastructure details
 
@@ -105,7 +106,7 @@ Test packages mirror production packages exactly (e.g. `infra/job/BatchConfigSho
 | RFC 9457 `ProblemDetail` error bodies | `ErrorResponse(status, message, errors)`; Spring's `ProblemDetail` is mapped to it | the existing client contract |
 | `*Mapper` as a final utility class | MapStruct interfaces (constructor injection) | many record ↔ entity mappings; generated code stays in sync with the records |
 | Spring context without a DB, port mocked in ITs | Oracle Free Testcontainer, real JPA + Liquibase | pantrio owns its schema, so the ITs prove the mappings and migrations |
-| Multi-module (`*-api`, `*-batch`, shared logging module) | single module | one deployable; no second service shares the code |
+| Shared logging module | logging inside `pantrio-app` | a single deployable owns HTTP logging |
 
 ### Dependency management
 
