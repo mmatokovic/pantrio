@@ -137,7 +137,7 @@ class JobManagementServiceImplShould {
     }
 
     @Test
-    void reschedule_returnNextFireTimeInClockZone() throws Exception {
+    void reschedule_preservePauseAndReturnNextFireTimeInClockZone() throws Exception {
         var jobManagementService = new JobManagementServiceImpl(scheduler, job, jobOperator, jobRepository, Clock.fixed(NOW, ZoneId.of("UTC")));
         var triggerKey = TriggerKey.triggerKey("itemEnrichmentTrigger");
         Trigger existingTrigger = TriggerBuilder.newTrigger()
@@ -146,11 +146,13 @@ class JobManagementServiceImplShould {
             .build();
         Trigger rescheduledTrigger = TriggerBuilder.newTrigger().withIdentity(triggerKey).build();
         when(scheduler.getTrigger(triggerKey)).thenReturn(existingTrigger);
+        when(scheduler.getTriggerState(triggerKey)).thenReturn(Trigger.TriggerState.PAUSED);
         when(scheduler.rescheduleJob(triggerKey, rescheduledTrigger)).thenReturn(Date.from(NOW));
 
         var nextFireTime = jobManagementService.reschedule("itemEnrichmentTrigger", "0 0 12 * * ?");
 
         assertThat(nextFireTime).isEqualTo(LocalDateTime.of(2026, 10, 22, 10, 0));
+        verify(scheduler).pauseTrigger(triggerKey);
         verifyNoMoreInteractions(scheduler);
         verifyNoInteractions(jobOperator, jobRepository);
     }
