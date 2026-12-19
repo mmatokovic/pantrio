@@ -5,7 +5,7 @@ import org.jspecify.annotations.Nullable;
 
 public record OpenFoodFactsProductResponse(
     String code,
-    Product product,
+    @Nullable Product product,
     @Nullable Integer status,
     @JsonProperty("status_verbose")
     String statusVerbose

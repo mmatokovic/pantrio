@@ -85,16 +85,16 @@ class JobManagementServiceImplShould {
     }
 
     @Test
-    void execute_throwJobManagementException_whenJobIsAlreadyRunning() throws Exception {
+    void execute_throwConflict_whenAnotherExecutionStartsFirst() throws Exception {
         var jobManagementService = new JobManagementServiceImpl(scheduler, job, jobOperator, jobRepository, Clock.fixed(NOW, ZoneId.of("UTC")));
         var jobParameters = new JobParametersBuilder().addLong("run.id", NOW.toEpochMilli()).toJobParameters();
         when(job.getName()).thenReturn("itemEnrichmentJob");
         when(jobRepository.findRunningJobExecutions("itemEnrichmentJob")).thenReturn(Set.of());
         when(jobOperator.start(job, jobParameters)).thenThrow(new JobExecutionAlreadyRunningException("running"));
 
-        assertThatExceptionOfType(JobManagementException.class)
+        assertThatExceptionOfType(ConflictException.class)
             .isThrownBy(() -> jobManagementService.execute())
-            .withMessage("Job itemEnrichmentJob could not be started");
+            .withMessage("Job itemEnrichmentJob is already running");
         verifyNoMoreInteractions(jobOperator, jobRepository, job);
         verifyNoInteractions(scheduler);
     }
@@ -163,6 +163,23 @@ class JobManagementServiceImplShould {
             .isThrownBy(() -> jobManagementService.reschedule("itemEnrichmentTrigger", "every five minutes"))
             .withMessage("Invalid cron expression: every five minutes");
         verifyNoInteractions(scheduler, jobOperator, jobRepository);
+    }
+
+    @Test
+    void reschedule_throwInvalidRequest_whenCronWillNeverRepeat() throws Exception {
+        var jobManagementService = new JobManagementServiceImpl(scheduler, job, jobOperator, jobRepository, Clock.fixed(NOW, ZoneId.of("UTC")));
+        var triggerKey = TriggerKey.triggerKey("itemEnrichmentTrigger");
+        var existingTrigger = TriggerBuilder.newTrigger()
+            .withIdentity(triggerKey)
+            .withSchedule(CronScheduleBuilder.cronSchedule("0 0/5 * * * ?"))
+            .build();
+        when(scheduler.getTrigger(triggerKey)).thenReturn(existingTrigger);
+
+        assertThatExceptionOfType(InvalidRequestException.class)
+            .isThrownBy(() -> jobManagementService.reschedule("itemEnrichmentTrigger", "0 0 0 1 1 ? 2020"))
+            .withMessage("Cron expression has no future fire time: 0 0 0 1 1 ? 2020");
+        verifyNoMoreInteractions(scheduler);
+        verifyNoInteractions(jobOperator, jobRepository);
     }
 
     @Test

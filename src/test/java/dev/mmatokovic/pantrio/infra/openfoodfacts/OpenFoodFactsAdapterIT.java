@@ -4,7 +4,10 @@ import dev.mmatokovic.pantrio.BaseIntegrationTest;
 import dev.mmatokovic.pantrio.domain.product.Product;
 import dev.mmatokovic.pantrio.infra.exception.NoSuchElementFoundException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.client.HttpServerErrorException;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
@@ -95,6 +98,17 @@ class OpenFoodFactsAdapterIT extends BaseIntegrationTest {
         var product = openFoodFactsAdapter.getProductByBarcode("737628064502");
 
         assertThat(product).isEqualTo(new Product("737628064502", "Pasta", null, null, null));
+        verify(3, getRequestedFor(urlPathEqualTo("/api/v2/product/737628064502")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "{\"code\":\"737628064502\",\"status\":1}", "{\"code\":\"737628064502\",\"product\":{}}" })
+    void getProductByBarcode_retryIncompleteResponse(String body) {
+        stubFor(get(urlPathEqualTo("/api/v2/product/737628064502")).willReturn(okJson(body)));
+
+        assertThatExceptionOfType(HttpServerErrorException.class)
+            .isThrownBy(() -> openFoodFactsAdapter.getProductByBarcode("737628064502"))
+            .satisfies(e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY));
         verify(3, getRequestedFor(urlPathEqualTo("/api/v2/product/737628064502")));
     }
 
