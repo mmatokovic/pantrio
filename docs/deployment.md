@@ -15,6 +15,35 @@ that digest unchanged through environments: do not rebuild or deploy a floating 
 values and credentials outside the image. Keep the prior image digest and config revision for rollback.
 The Docker Compose file in this repo is a development setup, not a production deployment manifest.
 
+### Handoff from CI
+
+Run **CI** manually on `main` with **retain_image** enabled. On a successful run the build, scan,
+migration, Oracle API and in-flight shutdown checks have already used the same image. The run offers
+`pantrio-image-<commit>` for three days. Regular pushes and pull requests do not retain image archives.
+CI adds no registry credentials and never publishes or deploys.
+
+Download and unpack the artifact, then verify the archive and loaded image before tagging it:
+
+```bash
+sha256sum --check pantrio-image.tar.gz.sha256
+docker image load --input pantrio-image.tar.gz
+test "$(docker image inspect --format '{{.Id}}' pantrio:ci)" = "$(cat image-id.txt)"
+test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' pantrio:ci)" = "$(cat source-revision.txt)"
+```
+
+An authorized publishing operator can then tag the verified local image with the approved registry's
+repository and a unique revision tag, push it once, and record the registry's resulting digest:
+
+```bash
+release_tag="${PANTRIO_REGISTRY_REPOSITORY}:$(cat source-revision.txt)"
+docker image tag pantrio:ci "$release_tag"
+docker image push "$release_tag"
+docker buildx imagetools inspect "$release_tag"
+```
+
+Record the registry digest, not `image-id.txt`: the latter identifies the locally loaded image and
+is not the registry manifest digest. Do not start a publish after failed verification.
+
 ## One-off migrations
 
 Run one migration job with the candidate image and the target database configuration before starting the
@@ -42,8 +71,10 @@ upgrade, follow the [sequence runbook](oracle-sequence-upgrade.md).
   to Oracle. Remove unhealthy replicas from traffic; do not restart them merely because Oracle is down.
   The image's Docker health check tests readiness. On an orchestrator configure liveness separately
   and give startup time for the configured boot/migration path.
-- Send `SIGTERM` for orderly shutdown. Allow up to 60 seconds for web shutdown and 55 seconds for batch
-  drain, plus a margin; local Compose allows 125 seconds before forcibly stopping the container.
+- Send `SIGTERM` for orderly shutdown. The 125-second Compose grace period covers up to 60 seconds for
+  web shutdown, 5 seconds for the batch submission barrier, 55 seconds for batch drain, and 5 seconds
+  of margin. CI sends a real `SIGTERM` during a held test lookup and verifies the completed batch and
+  enriched item directly in Oracle after the application exits.
 - Collect standard output with the container runtime. Pantrio does not create or rotate log files.
 
 ## Rollback
