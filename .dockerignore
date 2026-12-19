@@ -1,5 +1,5 @@
 **/target/**
-!**/target/*.jar
+!pantrio-app/target/*.jar
 
 .mvn/
 mvnw
