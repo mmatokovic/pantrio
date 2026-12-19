@@ -1,7 +1,6 @@
 package dev.mmatokovic.pantrio.app.job;
 
 import dev.mmatokovic.pantrio.domain.exception.ConflictException;
-import dev.mmatokovic.pantrio.infra.job.JobAdmissionLock;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -30,11 +29,11 @@ class EnrichmentJobLauncherShould {
     private JobRepository jobRepository;
 
     @Mock
-    private JobAdmissionLock jobAdmissionLock;
+    private JobAdmission jobAdmission;
 
     @Test
     void start_rejectNewWorkAfterShutdownStarts() {
-        var launcher = new EnrichmentJobLauncher(job, jobOperator, jobRepository, jobAdmissionLock, Clock.systemUTC());
+        var launcher = new EnrichmentJobLauncher(job, jobOperator, jobRepository, jobAdmission, Clock.systemUTC());
         when(job.getName()).thenReturn("itemEnrichmentJob");
 
         launcher.stopAcceptingStarts();
@@ -43,6 +42,6 @@ class EnrichmentJobLauncherShould {
             .isThrownBy(launcher::start)
             .withMessage("Job itemEnrichmentJob is not accepting starts while the application is stopping");
         verifyNoMoreInteractions(job);
-        verifyNoInteractions(jobOperator, jobRepository, jobAdmissionLock);
+        verifyNoInteractions(jobOperator, jobRepository, jobAdmission);
     }
 }
