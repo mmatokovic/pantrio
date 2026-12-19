@@ -14,7 +14,7 @@ final class SchemaMigration {
     static void run() {
         new SpringApplicationBuilder(MigrationSources.class)
             .web(WebApplicationType.NONE)
-            .run("--spring.liquibase.enabled=true")
+            .run("--spring.main.web-application-type=none", "--spring.liquibase.enabled=true")
             .close();
     }
 

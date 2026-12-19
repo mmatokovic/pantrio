@@ -81,7 +81,8 @@ jobs:
           compose=(docker compose -p pantrio-smoke -f docker/compose.yaml -f docker/compose.ci.yaml)
           "${compose[@]}" up --no-build --wait --wait-timeout 240 oracle-db
           "${compose[@]}" run --rm --no-deps -e PANTRIO_USER_PASSWORD= -e PANTRIO_PROMETHEUS_PASSWORD= \
-            -e PANTRIO_OPENFOODFACTS_HOST= -e OTEL_EXPORTER_OTLP_ENDPOINT= app migrate | tee "${RUNNER_TEMP}/pantrio-migration.log"
+            -e PANTRIO_OPENFOODFACTS_HOST= -e OTEL_EXPORTER_OTLP_ENDPOINT= -e SPRING_MAIN_WEB_APPLICATION_TYPE=servlet \
+            app migrate | tee "${RUNNER_TEMP}/pantrio-migration.log"
           if grep -Eiq 'Tomcat (initialized|started)|Quartz Scheduler|QuartzScheduler|Hibernate ORM' \
               "${RUNNER_TEMP}/pantrio-migration.log"; then
             echo "Migration-only process initialized a web, Quartz, or JPA runtime." >&2
