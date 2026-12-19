@@ -10,11 +10,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.context.TestPropertySource;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Duration;
+
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 @ExtendWith(OutputCaptureExtension.class)
 @TestPropertySource(properties = "management.tracing.sampling.probability=1.0")
@@ -39,7 +42,10 @@ class HttpLoggingEcsIT extends BaseIntegrationTest {
             .statusCode(HttpStatus.BAD_GATEWAY.value())
             .header("X-Request-Id", requestId);
 
-        var stdout = output.getOut();
+        // The response can reach the client before the servlet filter writes its completion event.
+        var stdout = await().atMost(Duration.ofSeconds(5)).until(output::getOut,
+            content -> content.lines().anyMatch(line -> line.contains(requestId)
+                && line.contains("\"message\":\"HTTP request completed\"") && line.endsWith("}")));
         var mapper = JsonMapper.shared();
         var events = stdout.lines()
             .filter(line -> line.startsWith("{"))
