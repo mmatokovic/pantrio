@@ -4,6 +4,7 @@ import dev.mmatokovic.pantrio.domain.exception.ConflictException;
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.JobExecutionException;
 import org.springframework.batch.core.job.parameters.JobParametersBuilder;
@@ -89,8 +90,12 @@ public class EnrichmentJobLauncher {
             .addLong("run.id", runId, false)
             .addString("launch.id", UUID.randomUUID().toString())
             .toJobParameters();
+        requireAcceptingStarts(jobName);
         try {
-            jobOperator.start(generateItemEnrichmentJob, jobParameters);
+            var execution = jobOperator.start(generateItemEnrichmentJob, jobParameters);
+            if (execution.getStatus() == BatchStatus.FAILED && execution.getStartTime() == null) {
+                throw new JobManagementException("Job " + jobName + " failed before the batch worker started");
+            }
             log.atInfo().addKeyValue("job", jobName).addKeyValue("run_id", runId).log("Job started");
         } catch (JobExecutionAlreadyRunningException e) {
             throw new ConflictException("Job " + jobName + " is already running");
