@@ -41,7 +41,7 @@
         <openapi-diff.version>2.1.7</openapi-diff.version>
         <archunit.version>1.5.1</archunit.version>
         <rest-assured.version>6.3.0</rest-assured.version>
-        <wiremock.version>4.4.3</wiremock.version>
+        <wiremock.version>4.4.5</wiremock.version>
         <checkstyle.version>14.5.0</checkstyle.version>
         <error-prone.version>2.54.0</error-prone.version>
         <nullaway.version>0.14.4</nullaway.version>
