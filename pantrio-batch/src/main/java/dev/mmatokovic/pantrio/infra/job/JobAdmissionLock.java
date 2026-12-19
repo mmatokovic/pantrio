@@ -1,5 +1,6 @@
 package dev.mmatokovic.pantrio.infra.job;
 
+import dev.mmatokovic.pantrio.app.job.JobAdmission;
 import dev.mmatokovic.pantrio.domain.exception.ConflictException;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -11,7 +12,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.sql.SQLException;
 
 @Component
-public class JobAdmissionLock {
+public class JobAdmissionLock implements JobAdmission {
 
     private static final int ORACLE_RESOURCE_BUSY = 54;
 
@@ -27,6 +28,7 @@ public class JobAdmissionLock {
         withoutTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_NOT_SUPPORTED);
     }
 
+    @Override
     public void execute(String jobName, Runnable start) {
         lockTransaction.executeWithoutResult(lock -> {
             acquire(jobName);
