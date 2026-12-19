@@ -44,14 +44,9 @@ Always run `./mvnw clean verify` before saying something works. If `clean` fails
 
 ## Local development
 
-Start all infrastructure services via Docker Compose:
-
-```bash
-cd docker
-docker-compose -f compose.yaml up
-```
-
-This brings up Oracle DB, Zipkin, Prometheus, Grafana, the OpenTelemetry collector, and Keycloak (running, but not used by the app yet). The app itself is started separately by the IDE or Maven, with the `local` profile (console-only logging).
+See README.md for separate host-JVM and full Compose workflows. For a host development run, start only the required
+infrastructure services, load `.env.local` into the IDE or shell, and run with the `local` profile (console-only logging).
+The full Compose stack runs the app image, Prometheus, Grafana, and Keycloak (not used by the app yet).
 
 For Testcontainers reuse (faster integration tests locally), add `testcontainers.reuse.enable=true` to `~/.testcontainers.properties`.
 
@@ -59,7 +54,7 @@ The primary config file is `src/main/resources/application.properties`. Key prop
 
 ## Architecture
 
-Pantrio is a Spring Boot 4.1 / Java 25 pantry inventory management app. It applies **CQRS at the API layer** — controllers expose separate command (mutating) and query (read) operations. It is an API only, with no UI. It follows the Crosig integration-team conventions (the team's `spring-boot` skill; the `household` service is the reference implementation).
+Pantrio is a Spring Boot 4.2 / Java 25 pantry inventory management app. It applies **CQRS at the API layer** — controllers expose separate command (mutating) and query (read) operations. It is an API only, with no UI. It follows the Crosig integration-team conventions (the team's `spring-boot` skill; the `household` service is the reference implementation).
 
 ### Package layout (`dev.mmatokovic.pantrio`)
 

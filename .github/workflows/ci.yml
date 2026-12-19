@@ -32,7 +32,19 @@ jobs:
           distribution: 'temurin'
           cache: maven
       - name: Build with Maven
-        run: ./mvnw -B verify --file pom.xml
+        run: ./mvnw -B clean verify --file pom.xml
+      - name: Validate Compose settings
+        env:
+          APP_USER: PANTRIO_CI
+          APP_USER_PASSWORD: compose-ci-placeholder
+          PANTRIO_BATCH_JOB_ENABLED: 'false'
+        run: |
+          docker compose -f docker/compose.yaml config --format json | jq -e '
+            .services as $services |
+            $services.app.environment.PANTRIO_DB_USER == $services["oracle-db"].environment.APP_USER and
+            $services.app.environment.PANTRIO_DB_PASS == $services["oracle-db"].environment.APP_USER_PASSWORD and
+            $services.app.environment.PANTRIO_BATCH_JOB_ENABLED == "false"
+          ' >/dev/null
       - name: Build Docker image
         run: docker build --tag pantrio:ci .
       - name: Scan Docker image
@@ -46,7 +58,7 @@ jobs:
           format: sarif
           output: trivy-results.sarif
       - name: Upload Trivy results to code scanning
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: trivy-results.sarif
           category: trivy
