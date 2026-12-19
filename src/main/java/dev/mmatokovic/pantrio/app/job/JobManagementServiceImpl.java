@@ -9,11 +9,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.quartz.CronExpression;
 import org.quartz.CronScheduleBuilder;
 import org.quartz.CronTrigger;
-import org.quartz.JobKey;
 import org.quartz.Scheduler;
 import org.quartz.SchedulerException;
 import org.quartz.Trigger;
-import org.quartz.TriggerKey;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.JobExecutionException;
 import org.springframework.batch.core.job.parameters.JobParametersBuilder;
@@ -34,6 +32,7 @@ import java.util.Date;
 public class JobManagementServiceImpl implements JobManagementService {
 
     private final Scheduler scheduler;
+    private final Trigger itemEnrichmentTrigger;
     private final Job generateItemEnrichmentJob;
     private final JobOperator jobOperator;
     private final JobRepository jobRepository;
@@ -58,7 +57,8 @@ public class JobManagementServiceImpl implements JobManagementService {
     }
 
     @Override
-    public void interrupt(String jobName) {
+    public void interrupt() {
+        var jobName = generateItemEnrichmentJob.getName();
         var runningExecutions = jobRepository.findRunningJobExecutions(jobName);
         if (runningExecutions.isEmpty()) {
             throw new ConflictException("Job " + jobName + " is not running");
@@ -74,14 +74,14 @@ public class JobManagementServiceImpl implements JobManagementService {
 
     @Override
     @Transactional
-    public LocalDateTime reschedule(String triggerName, String cron) {
+    public LocalDateTime reschedule(String cron) {
         if (!CronExpression.isValidExpression(cron)) {
             throw new InvalidRequestException("Invalid cron expression: " + cron);
         }
-        var triggerKey = TriggerKey.triggerKey(triggerName);
+        var triggerKey = itemEnrichmentTrigger.getKey();
         try {
             if (!(scheduler.getTrigger(triggerKey) instanceof CronTrigger existingTrigger)) {
-                throw new NoSuchElementFoundException("Cron trigger " + triggerName + " not found");
+                throw new NoSuchElementFoundException("Cron trigger " + triggerKey.getName() + " not found");
             }
             var now = Date.from(clock.instant());
             var newTrigger = existingTrigger.getTriggerBuilder()
@@ -96,37 +96,38 @@ public class JobManagementServiceImpl implements JobManagementService {
             var wasPaused = scheduler.getTriggerState(triggerKey) == Trigger.TriggerState.PAUSED;
             var nextFireTime = scheduler.rescheduleJob(triggerKey, newTrigger);
             if (nextFireTime == null) {
-                throw new NoSuchElementFoundException("Cron trigger " + triggerName + " not found");
+                throw new NoSuchElementFoundException("Cron trigger " + triggerKey.getName() + " not found");
             }
             if (wasPaused) {
                 scheduler.pauseTrigger(triggerKey);
             }
             return LocalDateTime.ofInstant(nextFireTime.toInstant(), clock.getZone());
         } catch (SchedulerException e) {
-            throw new JobManagementException("Trigger " + triggerName + " could not be rescheduled", e);
+            throw new JobManagementException("Trigger " + triggerKey.getName() + " could not be rescheduled", e);
         }
     }
 
     @Override
     @Transactional
-    public void changeState(String jobName, JobStateEnum jobState) {
-        var jobKey = new JobKey(jobName);
+    public void changeState(JobStateEnum jobState) {
+        var jobKey = itemEnrichmentTrigger.getJobKey();
         try {
             switch (jobState) {
                 case RESUME -> scheduler.resumeJob(jobKey);
                 case PAUSE -> scheduler.pauseJob(jobKey);
             }
         } catch (SchedulerException e) {
-            throw new JobManagementException("Job " + jobName + " could not be set to " + jobState, e);
+            throw new JobManagementException("Job " + jobKey.getName() + " could not be set to " + jobState, e);
         }
     }
 
     @Override
-    public String getJobStatus(String triggerName) {
+    public String getJobStatus() {
+        var triggerKey = itemEnrichmentTrigger.getKey();
         try {
-            return scheduler.getTriggerState(TriggerKey.triggerKey(triggerName)).name();
+            return scheduler.getTriggerState(triggerKey).name();
         } catch (SchedulerException e) {
-            throw new JobManagementException("State of trigger " + triggerName + " could not be read", e);
+            throw new JobManagementException("State of trigger " + triggerKey.getName() + " could not be read", e);
         }
     }
 }
