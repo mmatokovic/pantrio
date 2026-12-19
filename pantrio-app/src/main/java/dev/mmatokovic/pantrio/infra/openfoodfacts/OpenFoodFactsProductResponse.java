@@ -4,21 +4,21 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import org.jspecify.annotations.Nullable;
 
 public record OpenFoodFactsProductResponse(
-    String code,
+    @Nullable String code,
     @Nullable Product product,
     @Nullable Integer status,
     @JsonProperty("status_verbose")
-    String statusVerbose
+    @Nullable String statusVerbose
 ) {
     public record Product(
-        String code,
+        @Nullable String code,
         @JsonProperty("product_name")
-        String productName,
+        @Nullable String productName,
         @JsonProperty("product_quantity")
-        String quantity,
+        @Nullable String quantity,
         @JsonProperty("product_quantity_unit")
-        String unit,
+        @Nullable String unit,
         @JsonProperty("image_url")
-        String imageUrl
+        @Nullable String imageUrl
    ) { }
 }
