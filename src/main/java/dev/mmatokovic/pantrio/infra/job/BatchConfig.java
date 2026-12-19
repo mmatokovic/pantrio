@@ -11,6 +11,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.batch.core.configuration.annotation.StepScope;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.builder.JobBuilder;
+import org.springframework.batch.core.listener.SkipListener;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.Step;
 import org.springframework.batch.core.step.builder.StepBuilder;
@@ -25,6 +26,7 @@ import org.springframework.boot.batch.autoconfigure.BatchTaskExecutor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.task.SimpleAsyncTaskExecutor;
 import org.springframework.core.task.TaskExecutor;
+import org.springframework.resilience.InvocationRejectedException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClientException;
@@ -98,8 +100,16 @@ public class BatchConfig {
             .processor(processor)
             .writer(writer)
             .faultTolerant()
-            .skip(RestClientException.class)
+            .skip(RestClientException.class, InvocationRejectedException.class)
             .skipLimit(SKIP_LIMIT)
+            .skipListener(new SkipListener<>() {
+                @Override
+                public void onSkipInProcess(Long itemId, Throwable failure) {
+                    if (failure instanceof InvocationRejectedException) {
+                        log.atWarn().addKeyValue("item_id", itemId).log("OpenFoodFacts lookup deferred after concurrency limit");
+                    }
+                }
+            })
             .build();
     }
 
