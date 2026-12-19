@@ -1,0 +1,89 @@
+package dev.mmatokovic.pantrio.app.job;
+
+import dev.mmatokovic.pantrio.domain.exception.ConflictException;
+import dev.mmatokovic.pantrio.infra.job.JobAdmissionLock;
+import jakarta.annotation.PreDestroy;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.job.JobExecutionException;
+import org.springframework.batch.core.job.parameters.JobParametersBuilder;
+import org.springframework.batch.core.launch.JobExecutionAlreadyRunningException;
+import org.springframework.batch.core.launch.JobOperator;
+import org.springframework.batch.core.repository.JobRepository;
+import org.springframework.context.annotation.DependsOn;
+import org.springframework.context.event.ContextClosedEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Component;
+
+import java.time.Clock;
+import java.util.UUID;
+import java.util.concurrent.locks.ReentrantLock;
+
+@Slf4j
+@Component
+@DependsOn("batchTaskExecutor")
+@RequiredArgsConstructor
+public class EnrichmentJobLauncher {
+
+    private final Job generateItemEnrichmentJob;
+    private final JobOperator jobOperator;
+    private final JobRepository jobRepository;
+    private final JobAdmissionLock jobAdmissionLock;
+    private final Clock clock;
+    private final ReentrantLock submissionLock = new ReentrantLock();
+    private volatile boolean acceptingStarts = true;
+
+    public void start() {
+        var jobName = generateItemEnrichmentJob.getName();
+        requireAcceptingStarts(jobName);
+        if (!submissionLock.tryLock()) {
+            throw new ConflictException("Job " + jobName + " is already running");
+        }
+        try {
+            requireAcceptingStarts(jobName);
+            jobAdmissionLock.execute(jobName, () -> submit(jobName));
+        } finally {
+            submissionLock.unlock();
+        }
+    }
+
+    @EventListener(ContextClosedEvent.class)
+    void stopAcceptingStarts() {
+        acceptingStarts = false;
+    }
+
+    @PreDestroy
+    void finishSubmissionBeforeExecutorCloses() {
+        stopAcceptingStarts();
+        // Wait for a launch that already passed admission, not for the async job itself.
+        submissionLock.lock();
+        submissionLock.unlock();
+    }
+
+    private void requireAcceptingStarts(String jobName) {
+        if (!acceptingStarts) {
+            throw new ConflictException("Job " + jobName + " is not accepting starts while the application is stopping");
+        }
+    }
+
+    private void submit(String jobName) {
+        if (!jobRepository.findRunningJobExecutions(jobName).isEmpty()) {
+            throw new ConflictException("Job " + jobName + " is already running");
+        }
+
+        var runId = clock.millis();
+        var jobParameters = new JobParametersBuilder()
+            .addLong("run.id", runId, false)
+            .addString("launch.id", UUID.randomUUID().toString())
+            .toJobParameters();
+        try {
+            jobOperator.start(generateItemEnrichmentJob, jobParameters);
+            log.atInfo().addKeyValue("job", jobName).addKeyValue("run_id", runId).log("Job started");
+        } catch (JobExecutionAlreadyRunningException e) {
+            throw new ConflictException("Job " + jobName + " is already running");
+        } catch (JobExecutionException e) {
+            throw new JobManagementException("Job " + jobName + " could not be started", e);
+        }
+    }
+}
