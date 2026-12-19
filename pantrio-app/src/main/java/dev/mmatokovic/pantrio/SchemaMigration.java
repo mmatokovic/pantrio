@@ -19,6 +19,6 @@ final class SchemaMigration {
     }
 
     @ImportAutoConfiguration({DataSourceAutoConfiguration.class, LiquibaseAutoConfiguration.class})
-    private static class MigrationSources {
+    private static final class MigrationSources {
     }
 }
