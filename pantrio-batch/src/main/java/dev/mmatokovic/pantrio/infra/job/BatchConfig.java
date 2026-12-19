@@ -83,7 +83,7 @@ public class BatchConfig {
 
     @Bean(destroyMethod = "close")
     @BatchTaskExecutor
-    @DependsOn({"entityManagerFactory", "jobRepository"})
+    @DependsOn("entityManagerFactory")
     static TaskExecutor batchTaskExecutor() {
         var taskExecutor = new SimpleAsyncTaskExecutor("pantrio-batch-");
         taskExecutor.setConcurrencyLimit(1);
