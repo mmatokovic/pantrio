@@ -213,6 +213,29 @@ class StorageControllerIT extends BaseIntegrationTest {
     }
 
     @Test
+    void addItem_returns409AndKeepsExistingStock_whenItemIsAlreadyStocked() {
+        jdbcTemplate.update("INSERT INTO storage (id, name, created_at, updated_at) VALUES (1, 'Fridge', ?, ?)", CREATED_AT, CREATED_AT);
+        jdbcTemplate.update("INSERT INTO items (id, name, created_at, updated_at) VALUES (10, 'Milk', ?, ?)", CREATED_AT, CREATED_AT);
+        jdbcTemplate.update(
+            "INSERT INTO item_instance (id, storage_id, item_id, quantity, created_at, updated_at) VALUES (100, 1, 10, 3, ?, ?)",
+            CREATED_AT, CREATED_AT);
+
+        ErrorResponse response = RestAssured.given()
+            .auth().basic(USER_NAME, USER_PWD)
+            .contentType(ContentType.JSON)
+            .body(new StorageItemRequest(10L, 7, null))
+            .when()
+            .post("/api/v1/storages/1/items")
+            .then()
+            .statusCode(HttpStatus.CONFLICT.value())
+            .extract().as(ErrorResponse.class);
+
+        assertThat(response).isEqualTo(new ErrorResponse(409, "Item instance with same storage and item already exists", null));
+        assertThat(jdbcTemplate.queryForObject(
+            "SELECT quantity FROM item_instance WHERE storage_id = 1 AND item_id = 10", Long.class)).isEqualTo(3L);
+    }
+
+    @Test
     void addItem_returns404_whenStorageDoesNotExist() {
         jdbcTemplate.update("INSERT INTO items (id, name) VALUES (10, 'Milk')");
 
