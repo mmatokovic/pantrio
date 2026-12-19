@@ -94,6 +94,27 @@ Endpoints are versioned in the path (`/api/v1/...`, `/api/v2/...`, Spring Framew
 | PUT | `/api/v1/pull/job/state?state=` | 200 | 400 | `resume` or `pause` the job (case-insensitive) |
 | GET | `/api/v1/pull/job` | 200 | | Quartz trigger state |
 
+## Enrichment job operations
+
+Scheduled and manual starts share a database admission lock. A competing manual request receives 409;
+a competing Quartz trigger is skipped. Jobs that were already accepted can drain on a normal shutdown.
+Allow enough platform grace for the HTTP shutdown phase (up to 60 seconds), finish submitting an already
+admitted launch (up to 5 seconds), and drain the Batch worker (up to 55 seconds before database resources close).
+If metadata submission hangs past its shutdown deadline or the platform ultimately kills the process,
+use the abrupt-stop checks below; this is not a successful drain.
+
+When first deploying this lock, stop all old batch-capable replicas and block manual job starts until the
+new migration and application are in place. Old versions bypass the lock. Setting
+`PANTRIO_BATCH_JOB_ENABLED=false` only disables Quartz scheduling, not the manual HTTP trigger.
+
+An abrupt stop can leave a Batch execution in `STARTING`, `STARTED`, or `STOPPING`. Subsequent launches
+intentionally stay blocked: elapsed time is not proof the old worker has stopped. Confirm that the worker
+is dead and cannot resume, pause scheduled starts, and prevent manual starts while investigating.
+Use an operator-controlled Spring Batch `JobOperator.recover(JobExecution)` procedure rather than updating
+the metadata tables by hand. Verify the execution is no longer running, then enable launches again.
+If recovery refuses the execution or the worker cannot be verified dead, leave admission blocked and
+investigate before retrying. Already committed enrichment is not repeated by a new run.
+
 ## Author Information
 [Mislav Matoković](https://github.com/mmatokovi)
 ## Helpful guides

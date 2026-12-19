@@ -12,9 +12,6 @@ import org.quartz.Scheduler;
 import org.quartz.SchedulerException;
 import org.quartz.Trigger;
 import org.springframework.batch.core.job.Job;
-import org.springframework.batch.core.job.JobExecutionException;
-import org.springframework.batch.core.job.parameters.JobParametersBuilder;
-import org.springframework.batch.core.launch.JobExecutionAlreadyRunningException;
 import org.springframework.batch.core.launch.JobExecutionNotRunningException;
 import org.springframework.batch.core.launch.JobOperator;
 import org.springframework.batch.core.repository.JobRepository;
@@ -31,6 +28,7 @@ import java.util.Date;
 public class JobManagementServiceImpl implements JobManagementService {
 
     private final Scheduler scheduler;
+    private final EnrichmentJobLauncher enrichmentJobLauncher;
     private final Trigger itemEnrichmentTrigger;
     private final Job generateItemEnrichmentJob;
     private final JobOperator jobOperator;
@@ -39,20 +37,7 @@ public class JobManagementServiceImpl implements JobManagementService {
 
     @Override
     public void execute() {
-        var jobName = generateItemEnrichmentJob.getName();
-        if (!jobRepository.findRunningJobExecutions(jobName).isEmpty()) {
-            throw new ConflictException("Job " + jobName + " is already running");
-        }
-        var jobParameters = new JobParametersBuilder()
-            .addLong("run.id", clock.millis())
-            .toJobParameters();
-        try {
-            jobOperator.start(generateItemEnrichmentJob, jobParameters);
-        } catch (JobExecutionAlreadyRunningException e) {
-            throw new ConflictException("Job " + jobName + " is already running");
-        } catch (JobExecutionException e) {
-            throw new JobManagementException("Job " + jobName + " could not be started", e);
-        }
+        enrichmentJobLauncher.start();
     }
 
     @Override
