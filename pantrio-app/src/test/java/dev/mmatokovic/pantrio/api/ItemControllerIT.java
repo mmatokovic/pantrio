@@ -166,6 +166,10 @@ class ItemControllerIT extends BaseIntegrationTest {
             .usingRecursiveComparison()
             .ignoringFields("updatedAt")
             .isEqualTo(expectedResponse);
+
+        assertThat(jdbcTemplate.queryForMap("SELECT name, remarks FROM items WHERE id = 1"))
+            .containsEntry("NAME", "Oat milk")
+            .containsEntry("REMARKS", "Lactose free");
     }
 
     @Test
@@ -186,6 +190,10 @@ class ItemControllerIT extends BaseIntegrationTest {
             .usingRecursiveComparison()
             .ignoringFields("updatedAt")
             .isEqualTo(new ItemResponse(1L, "Oat milk", "Fresh", null, null, null, false, CREATED_AT, null));
+
+        assertThat(jdbcTemplate.queryForMap("SELECT name, remarks FROM items WHERE id = 1"))
+            .containsEntry("NAME", "Oat milk")
+            .containsEntry("REMARKS", "Fresh");
     }
 
     @Test
@@ -206,6 +214,10 @@ class ItemControllerIT extends BaseIntegrationTest {
             .usingRecursiveComparison()
             .ignoringFields("updatedAt")
             .isEqualTo(new ItemResponse(1L, "Oat milk", null, null, null, null, false, CREATED_AT, null));
+
+        assertThat(jdbcTemplate.queryForMap("SELECT name, remarks FROM items WHERE id = 1"))
+            .containsEntry("NAME", "Oat milk")
+            .containsEntry("REMARKS", null);
     }
 
     @Test
