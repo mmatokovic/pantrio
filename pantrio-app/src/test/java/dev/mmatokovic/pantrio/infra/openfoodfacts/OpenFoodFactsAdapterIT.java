@@ -7,6 +7,7 @@ import dev.mmatokovic.pantrio.domain.product.ProductLookupException;
 import dev.mmatokovic.pantrio.domain.product.ProductLookupException.ReasonEnum;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -113,15 +114,16 @@ class OpenFoodFactsAdapterIT extends BaseIntegrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {429, 500})
-    void getProductByBarcode_throwProviderFailure_whenRetriesAreExhausted(int status) {
+    @CsvSource({"429, 6", "500, 3"})
+    void getProductByBarcode_throwProviderFailure_whenRetriesAreExhausted(int status, int expectedRequests) {
         stubFor(get(urlPathEqualTo("/api/v2/product/737628064502"))
             .willReturn(aResponse().withStatus(status)));
 
         assertThatExceptionOfType(ProductLookupException.class)
             .isThrownBy(() -> openFoodFactsAdapter.getProductByBarcode("737628064502"))
             .satisfies(ex -> assertThat(ex.reason()).isEqualTo(ReasonEnum.PROVIDER_FAILURE));
-        verify(3, getRequestedFor(urlPathEqualTo("/api/v2/product/737628064502")));
+        // Apache's HTTP client retries a 429 once before each application retry.
+        verify(expectedRequests, getRequestedFor(urlPathEqualTo("/api/v2/product/737628064502")));
     }
 
     @Test
