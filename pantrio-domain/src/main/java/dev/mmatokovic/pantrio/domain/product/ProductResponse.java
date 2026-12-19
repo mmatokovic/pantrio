@@ -1,9 +1,11 @@
 package dev.mmatokovic.pantrio.domain.product;
 
+import org.jspecify.annotations.Nullable;
+
 public record ProductResponse(
-    String name,
-    String barcode,
-    Long quantity,
-    String unit,
-    String pictureUrl
+    @Nullable String name,
+    @Nullable String barcode,
+    @Nullable Long quantity,
+    @Nullable String unit,
+    @Nullable String pictureUrl
 ) { }
