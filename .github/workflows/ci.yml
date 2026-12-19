@@ -62,6 +62,33 @@ jobs:
         with:
           sarif_file: trivy-results.sarif
           category: trivy
+      - name: Smoke-test packaged app against Oracle
+        id: container_smoke
+        timeout-minutes: 8
+        shell: bash
+        env:
+          APP_USER: PANTRIO_SMOKE
+          APP_USER_PASSWORD: SmokeDb25Pass
+          PANTRIO_BATCH_JOB_ENABLED: 'false'
+          PANTRIO_USER_PASSWORD: SmokePantrio25Pass
+        run: |
+          docker compose -p pantrio-smoke -f docker/compose.yaml -f docker/compose.ci.yaml \
+            up --no-build --wait --wait-timeout 240 app
+          curl --fail-with-body --silent --show-error --max-time 10 \
+            --user "user:${PANTRIO_USER_PASSWORD}" \
+            'http://127.0.0.1:8081/api/v1/items?size=1' | jq -e 'type == "array"' >/dev/null
+      - name: Collect smoke-test diagnostics
+        if: failure() && steps.container_smoke.outcome == 'failure'
+        timeout-minutes: 1
+        run: |
+          docker compose -p pantrio-smoke -f docker/compose.yaml -f docker/compose.ci.yaml ps -a
+          docker compose -p pantrio-smoke -f docker/compose.yaml -f docker/compose.ci.yaml \
+            logs --no-color --tail=120 app oracle-db otel-collector
+      - name: Stop smoke-test services
+        if: always() && steps.container_smoke.outcome != '' && steps.container_smoke.outcome != 'skipped'
+        timeout-minutes: 2
+        run: |
+          docker compose -p pantrio-smoke -f docker/compose.yaml -f docker/compose.ci.yaml down --volumes --timeout 10
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
