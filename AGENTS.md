@@ -51,11 +51,12 @@ Pantrio is a Spring Boot 4.2 / Java 25 pantry inventory management app. It appli
 
 ### Maven modules
 
-The root POM builds three modules. `pantrio-app` is the only executable artifact and contains the HTTP,
+The root POM builds five modules. `pantrio-app` is the only executable artifact and contains the HTTP,
 logging, OpenFoodFacts adapter, Oracle/Liquibase configuration, and full application integration tests.
 `pantrio-batch` has the scheduler, enrichment job and job management use case, and depends only on
 `pantrio-domain` for Pantrio types. The domain module holds the shared repository contracts and models.
-The application depends on both libraries; neither library depends on the executable module.
+`pantrio-liquibase` packages the changelogs as a runtime dependency of the app.
+`pantrio-architecture-tests` consumes the plain app JAR in test scope. Run the `-exec.jar` for the service.
 
 ### Package layout (`dev.mmatokovic.pantrio`)
 
@@ -96,7 +97,7 @@ Test packages mirror production packages in each module. Cross-module applicatio
 
 - **Unit tests** (`*Should.java`) use `@ExtendWith(MockitoExtension.class)` with `@Mock` / `@InjectMocks` — not `@SpringBootTest`. Service tests use the real generated mappers (`new ItemMapperImpl()`), so responses are compared whole. Stub with exact arguments and don't `verify` a stubbed call (strict stubs already check it); `verify` only void calls. End every test with `verifyNoMoreInteractions(...)` / `verifyNoInteractions(...)`. Build test data inside each test (no `@BeforeEach` fixtures, no per-type helpers) and assert whole records with `isEqualTo`.
 - **Integration tests** (`*IT.java`) extend `BaseIntegrationTest`, which spins up an Oracle Free 23 Testcontainer (same database as `docker/compose.yaml`) and a WireMock server on `RANDOM_PORT` and points RestAssured at the app. Call the API with `RestAssured.given().auth().basic(USER_NAME, USER_PWD)`, send request records as bodies, read responses with `.extract().as(...)` and compare them whole (`usingRecursiveComparison().ignoringFields(...)` only for DB-generated ids/timestamps). Test properties live in `src/test/resources/application-default.properties`. Clean relevant tables with `JdbcTemplate` in `@BeforeEach` — do not rely on transaction rollback. The ITs run with production's transaction settings (Hikari `auto-commit=false`); the test `JdbcTemplate` from `BaseIntegrationTest` uses its own auto-commit connections to the container, so seed data commits without loosening the app's pool.
-- **ArchUnit tests** (`src/test/.../archunit/`) enforce structural rules (naming, layering, annotations, proxies, etc.). Never delete or loosen a rule to get green.
+- **ArchUnit tests** (`pantrio-architecture-tests/src/test/.../archunit/`) enforce structural rules (naming, layering, annotations, proxies, etc.). Never delete or loosen a rule to get green.
 - **Contract tests** (`ContractFreezeIT`) guard against unintentional API shape changes.
 
 ### Deliberate deviations from team standards

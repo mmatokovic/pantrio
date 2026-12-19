@@ -6,11 +6,14 @@ Pantrio helps you manage pantry inventory with modern practices, using CQRS at t
 
 ## Project structure
 
-- `pantrio-app` is the only deployable: Spring Boot, REST, Oracle/Liquibase, logging and the OpenFoodFacts adapter.
+- `pantrio-app` is the only deployable: Spring Boot, REST, Oracle and Liquibase startup, logging and the OpenFoodFacts adapter.
 - `pantrio-batch` contains job management, Quartz scheduling and the Spring Batch enrichment job. It is a library, not a second application.
 - `pantrio-domain` contains the items, storage, and product types and repository contracts used by both modules.
+- `pantrio-liquibase` packages schema changes under `db/changelog`. The app runs them on startup or via `migrate`.
+- `pantrio-architecture-tests` checks the application and its libraries. Run `./mvnw -pl pantrio-architecture-tests -am test` from the root.
 
-Dependencies point from app to batch and domain, and from batch to domain. The existing API, schema history,
+The app produces a plain JAR for architecture tests and an executable `-exec.jar` for Docker and local runs.
+Dependencies point from app to batch, domain and Liquibase, and from batch to domain. The existing API, schema history,
 Quartz identities and schedule configuration are unchanged.
 
 ## Running locally
@@ -27,7 +30,7 @@ set -a
 . ./.env.local
 set +a
 ./mvnw -DskipTests package
-java -jar pantrio-app/target/pantrio-*.jar
+java -jar pantrio-app/target/pantrio-*-exec.jar
 ```
 
 For an IDE run, import the root Maven project, run `PantrioApplication` in `pantrio-app`, and load the same environment

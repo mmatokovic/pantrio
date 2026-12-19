@@ -2,7 +2,7 @@ FROM eclipse-temurin:25-jdk-alpine@sha256:22edbb1021420ae6e248519d1af07577742314
 
 WORKDIR /build
 
-ARG JAR_FILE=pantrio-app/target/*.jar
+ARG JAR_FILE=pantrio-app/target/*-exec.jar
 COPY ${JAR_FILE} app.jar
 
 RUN java -Djarmode=tools -jar app.jar extract --layers --launcher --destination extracted

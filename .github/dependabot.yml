@@ -1,7 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: maven
-    directories: ["/", "/pantrio-app", "/pantrio-batch", "/pantrio-domain"]
+    directories: ["/", "/pantrio-app", "/pantrio-batch", "/pantrio-domain", "/pantrio-liquibase", "/pantrio-architecture-tests"]
     schedule:
       interval: weekly
     open-pull-requests-limit: 10

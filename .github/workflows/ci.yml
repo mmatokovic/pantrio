@@ -42,9 +42,10 @@ jobs:
       - name: Verify executable JAR includes the library modules
         shell: bash
         run: |
-          jar --list --file pantrio-app/target/pantrio-*.jar > app-jar-entries.txt
+          jar --list --file pantrio-app/target/pantrio-*-exec.jar > app-jar-entries.txt
           grep -Eq '^BOOT-INF/lib/pantrio-batch-[^/]+\.jar$' app-jar-entries.txt
           grep -Eq '^BOOT-INF/lib/pantrio-domain-[^/]+\.jar$' app-jar-entries.txt
+          grep -Eq '^BOOT-INF/lib/pantrio-liquibase-[^/]+\.jar$' app-jar-entries.txt
       - name: Validate Compose settings
         env:
           APP_USER: PANTRIO_CI

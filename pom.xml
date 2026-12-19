@@ -31,7 +31,9 @@
     <modules>
         <module>pantrio-domain</module>
         <module>pantrio-batch</module>
+        <module>pantrio-liquibase</module>
         <module>pantrio-app</module>
+        <module>pantrio-architecture-tests</module>
     </modules>
     <properties>
         <java.version>25</java.version>
