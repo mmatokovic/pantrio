@@ -1,0 +1,10 @@
+services:
+  oracle-db:
+    restart: "no"
+  app:
+    image: pantrio:ci
+    pull_policy: never
+    restart: "no"
+    environment:
+      MANAGEMENT_TRACING_EXPORT_ENABLED: "false"
+      MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "false"
