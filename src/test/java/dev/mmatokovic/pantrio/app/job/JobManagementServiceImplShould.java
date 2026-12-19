@@ -41,6 +41,11 @@ import static org.mockito.Mockito.when;
 class JobManagementServiceImplShould {
 
     private static final Instant NOW = Instant.parse("2026-10-22T10:00:00Z");
+    private static final Clock CLOCK = Clock.fixed(NOW, ZoneId.of("UTC"));
+    private static final Trigger ENRICHMENT_TRIGGER = TriggerBuilder.newTrigger()
+        .withIdentity("itemEnrichmentTrigger")
+        .forJob("itemEnrichmentJob")
+        .build();
 
     @Mock
     private Scheduler scheduler;
@@ -59,7 +64,7 @@ class JobManagementServiceImplShould {
 
     @Test
     void execute_startJobWithClockBasedRunId() throws Exception {
-        var jobManagementService = new JobManagementServiceImpl(scheduler, job, jobOperator, jobRepository, Clock.fixed(NOW, ZoneId.of("UTC")));
+        var jobManagementService = new JobManagementServiceImpl(scheduler, ENRICHMENT_TRIGGER, job, jobOperator, jobRepository, CLOCK);
         var jobParameters = new JobParametersBuilder().addLong("run.id", NOW.toEpochMilli()).toJobParameters();
         when(job.getName()).thenReturn("itemEnrichmentJob");
         when(jobRepository.findRunningJobExecutions("itemEnrichmentJob")).thenReturn(Set.of());
@@ -73,7 +78,7 @@ class JobManagementServiceImplShould {
 
     @Test
     void execute_throwConflict_whenAnExecutionIsAlreadyRunning() {
-        var jobManagementService = new JobManagementServiceImpl(scheduler, job, jobOperator, jobRepository, Clock.fixed(NOW, ZoneId.of("UTC")));
+        var jobManagementService = new JobManagementServiceImpl(scheduler, ENRICHMENT_TRIGGER, job, jobOperator, jobRepository, CLOCK);
         when(job.getName()).thenReturn("itemEnrichmentJob");
         when(jobRepository.findRunningJobExecutions("itemEnrichmentJob")).thenReturn(Set.of(jobExecution));
 
@@ -86,7 +91,7 @@ class JobManagementServiceImplShould {
 
     @Test
     void execute_throwConflict_whenAnotherExecutionStartsFirst() throws Exception {
-        var jobManagementService = new JobManagementServiceImpl(scheduler, job, jobOperator, jobRepository, Clock.fixed(NOW, ZoneId.of("UTC")));
+        var jobManagementService = new JobManagementServiceImpl(scheduler, ENRICHMENT_TRIGGER, job, jobOperator, jobRepository, CLOCK);
         var jobParameters = new JobParametersBuilder().addLong("run.id", NOW.toEpochMilli()).toJobParameters();
         when(job.getName()).thenReturn("itemEnrichmentJob");
         when(jobRepository.findRunningJobExecutions("itemEnrichmentJob")).thenReturn(Set.of());
@@ -101,44 +106,47 @@ class JobManagementServiceImplShould {
 
     @Test
     void interrupt_stopRunningExecution() throws Exception {
-        var jobManagementService = new JobManagementServiceImpl(scheduler, job, jobOperator, jobRepository, Clock.fixed(NOW, ZoneId.of("UTC")));
+        var jobManagementService = new JobManagementServiceImpl(scheduler, ENRICHMENT_TRIGGER, job, jobOperator, jobRepository, CLOCK);
+        when(job.getName()).thenReturn("itemEnrichmentJob");
         when(jobRepository.findRunningJobExecutions("itemEnrichmentJob")).thenReturn(Set.of(jobExecution));
         when(jobOperator.stop(jobExecution)).thenReturn(true);
 
-        jobManagementService.interrupt("itemEnrichmentJob");
+        jobManagementService.interrupt();
 
-        verifyNoMoreInteractions(jobRepository, jobOperator);
+        verifyNoMoreInteractions(job, jobRepository, jobOperator);
         verifyNoInteractions(scheduler, jobExecution);
     }
 
     @Test
     void interrupt_ignoreExecution_whenItFinishedBeforeTheStop() throws Exception {
-        var jobManagementService = new JobManagementServiceImpl(scheduler, job, jobOperator, jobRepository, Clock.fixed(NOW, ZoneId.of("UTC")));
+        var jobManagementService = new JobManagementServiceImpl(scheduler, ENRICHMENT_TRIGGER, job, jobOperator, jobRepository, CLOCK);
+        when(job.getName()).thenReturn("itemEnrichmentJob");
         when(jobRepository.findRunningJobExecutions("itemEnrichmentJob")).thenReturn(Set.of(jobExecution));
         when(jobOperator.stop(jobExecution)).thenThrow(new JobExecutionNotRunningException("finished"));
         when(jobExecution.getId()).thenReturn(7L);
 
-        jobManagementService.interrupt("itemEnrichmentJob");
+        jobManagementService.interrupt();
 
-        verifyNoMoreInteractions(jobRepository, jobOperator, jobExecution);
+        verifyNoMoreInteractions(job, jobRepository, jobOperator, jobExecution);
         verifyNoInteractions(scheduler);
     }
 
     @Test
     void interrupt_throwConflict_whenNothingIsRunning() {
-        var jobManagementService = new JobManagementServiceImpl(scheduler, job, jobOperator, jobRepository, Clock.fixed(NOW, ZoneId.of("UTC")));
+        var jobManagementService = new JobManagementServiceImpl(scheduler, ENRICHMENT_TRIGGER, job, jobOperator, jobRepository, CLOCK);
+        when(job.getName()).thenReturn("itemEnrichmentJob");
         when(jobRepository.findRunningJobExecutions("itemEnrichmentJob")).thenReturn(Set.of());
 
         assertThatExceptionOfType(ConflictException.class)
-            .isThrownBy(() -> jobManagementService.interrupt("itemEnrichmentJob"))
+            .isThrownBy(() -> jobManagementService.interrupt())
             .withMessage("Job itemEnrichmentJob is not running");
-        verifyNoMoreInteractions(jobRepository);
+        verifyNoMoreInteractions(job, jobRepository);
         verifyNoInteractions(scheduler, jobOperator);
     }
 
     @Test
     void reschedule_preservePauseAndReturnNextFireTimeInClockZone() throws Exception {
-        var jobManagementService = new JobManagementServiceImpl(scheduler, job, jobOperator, jobRepository, Clock.fixed(NOW, ZoneId.of("UTC")));
+        var jobManagementService = new JobManagementServiceImpl(scheduler, ENRICHMENT_TRIGGER, job, jobOperator, jobRepository, CLOCK);
         var triggerKey = TriggerKey.triggerKey("itemEnrichmentTrigger");
         Trigger existingTrigger = TriggerBuilder.newTrigger()
             .withIdentity(triggerKey)
@@ -149,7 +157,7 @@ class JobManagementServiceImplShould {
         when(scheduler.getTriggerState(triggerKey)).thenReturn(Trigger.TriggerState.PAUSED);
         when(scheduler.rescheduleJob(triggerKey, rescheduledTrigger)).thenReturn(Date.from(NOW));
 
-        var nextFireTime = jobManagementService.reschedule("itemEnrichmentTrigger", "0 0 12 * * ?");
+        var nextFireTime = jobManagementService.reschedule("0 0 12 * * ?");
 
         assertThat(nextFireTime).isEqualTo(LocalDateTime.of(2026, 10, 22, 10, 0));
         verify(scheduler).pauseTrigger(triggerKey);
@@ -159,17 +167,17 @@ class JobManagementServiceImplShould {
 
     @Test
     void reschedule_throwInvalidRequest_whenCronIsInvalid() {
-        var jobManagementService = new JobManagementServiceImpl(scheduler, job, jobOperator, jobRepository, Clock.fixed(NOW, ZoneId.of("UTC")));
+        var jobManagementService = new JobManagementServiceImpl(scheduler, ENRICHMENT_TRIGGER, job, jobOperator, jobRepository, CLOCK);
 
         assertThatExceptionOfType(InvalidRequestException.class)
-            .isThrownBy(() -> jobManagementService.reschedule("itemEnrichmentTrigger", "every five minutes"))
+            .isThrownBy(() -> jobManagementService.reschedule("every five minutes"))
             .withMessage("Invalid cron expression: every five minutes");
         verifyNoInteractions(scheduler, jobOperator, jobRepository);
     }
 
     @Test
     void reschedule_throwInvalidRequest_whenCronWillNeverRepeat() throws Exception {
-        var jobManagementService = new JobManagementServiceImpl(scheduler, job, jobOperator, jobRepository, Clock.fixed(NOW, ZoneId.of("UTC")));
+        var jobManagementService = new JobManagementServiceImpl(scheduler, ENRICHMENT_TRIGGER, job, jobOperator, jobRepository, CLOCK);
         var triggerKey = TriggerKey.triggerKey("itemEnrichmentTrigger");
         var existingTrigger = TriggerBuilder.newTrigger()
             .withIdentity(triggerKey)
@@ -178,7 +186,7 @@ class JobManagementServiceImplShould {
         when(scheduler.getTrigger(triggerKey)).thenReturn(existingTrigger);
 
         assertThatExceptionOfType(InvalidRequestException.class)
-            .isThrownBy(() -> jobManagementService.reschedule("itemEnrichmentTrigger", "0 0 0 1 1 ? 2020"))
+            .isThrownBy(() -> jobManagementService.reschedule("0 0 0 1 1 ? 2020"))
             .withMessage("Cron expression has no future fire time: 0 0 0 1 1 ? 2020");
         verifyNoMoreInteractions(scheduler);
         verifyNoInteractions(jobOperator, jobRepository);
@@ -186,9 +194,9 @@ class JobManagementServiceImplShould {
 
     @Test
     void changeState_resumeJob_whenStateIsResume() throws Exception {
-        var jobManagementService = new JobManagementServiceImpl(scheduler, job, jobOperator, jobRepository, Clock.fixed(NOW, ZoneId.of("UTC")));
+        var jobManagementService = new JobManagementServiceImpl(scheduler, ENRICHMENT_TRIGGER, job, jobOperator, jobRepository, CLOCK);
 
-        jobManagementService.changeState("itemEnrichmentJob", JobStateEnum.RESUME);
+        jobManagementService.changeState(JobStateEnum.RESUME);
 
         verify(scheduler).resumeJob(new JobKey("itemEnrichmentJob"));
         verifyNoMoreInteractions(scheduler);
@@ -197,9 +205,9 @@ class JobManagementServiceImplShould {
 
     @Test
     void changeState_pauseJob_whenStateIsPause() throws Exception {
-        var jobManagementService = new JobManagementServiceImpl(scheduler, job, jobOperator, jobRepository, Clock.fixed(NOW, ZoneId.of("UTC")));
+        var jobManagementService = new JobManagementServiceImpl(scheduler, ENRICHMENT_TRIGGER, job, jobOperator, jobRepository, CLOCK);
 
-        jobManagementService.changeState("itemEnrichmentJob", JobStateEnum.PAUSE);
+        jobManagementService.changeState(JobStateEnum.PAUSE);
 
         verify(scheduler).pauseJob(new JobKey("itemEnrichmentJob"));
         verifyNoMoreInteractions(scheduler);
@@ -208,11 +216,11 @@ class JobManagementServiceImplShould {
 
     @Test
     void changeState_throwJobManagementException_whenSchedulerFails() throws Exception {
-        var jobManagementService = new JobManagementServiceImpl(scheduler, job, jobOperator, jobRepository, Clock.fixed(NOW, ZoneId.of("UTC")));
+        var jobManagementService = new JobManagementServiceImpl(scheduler, ENRICHMENT_TRIGGER, job, jobOperator, jobRepository, CLOCK);
         doThrow(new SchedulerException("store unavailable")).when(scheduler).pauseJob(new JobKey("itemEnrichmentJob"));
 
         assertThatExceptionOfType(JobManagementException.class)
-            .isThrownBy(() -> jobManagementService.changeState("itemEnrichmentJob", JobStateEnum.PAUSE))
+            .isThrownBy(() -> jobManagementService.changeState(JobStateEnum.PAUSE))
             .withMessage("Job itemEnrichmentJob could not be set to PAUSE");
         verifyNoMoreInteractions(scheduler);
         verifyNoInteractions(jobOperator, jobRepository);
@@ -220,10 +228,10 @@ class JobManagementServiceImplShould {
 
     @Test
     void getJobStatus_returnTriggerStateName() throws Exception {
-        var jobManagementService = new JobManagementServiceImpl(scheduler, job, jobOperator, jobRepository, Clock.fixed(NOW, ZoneId.of("UTC")));
+        var jobManagementService = new JobManagementServiceImpl(scheduler, ENRICHMENT_TRIGGER, job, jobOperator, jobRepository, CLOCK);
         when(scheduler.getTriggerState(TriggerKey.triggerKey("itemEnrichmentTrigger"))).thenReturn(Trigger.TriggerState.PAUSED);
 
-        var status = jobManagementService.getJobStatus("itemEnrichmentTrigger");
+        var status = jobManagementService.getJobStatus();
 
         assertThat(status).isEqualTo("PAUSED");
         verifyNoMoreInteractions(scheduler);

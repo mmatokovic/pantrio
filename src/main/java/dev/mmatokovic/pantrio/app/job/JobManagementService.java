@@ -6,11 +6,11 @@ public interface JobManagementService {
 
     void execute();
 
-    void interrupt(String jobName);
+    void interrupt();
 
-    LocalDateTime reschedule(String triggerName, String cron);
+    LocalDateTime reschedule(String cron);
 
-    void changeState(String jobName, JobStateEnum jobState);
+    void changeState(JobStateEnum jobState);
 
-    String getJobStatus(String triggerName);
+    String getJobStatus();
 }

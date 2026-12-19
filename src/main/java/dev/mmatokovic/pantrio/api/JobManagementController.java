@@ -21,9 +21,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
-import static dev.mmatokovic.pantrio.infra.job.QuartzConfig.JOB_NAME;
-import static dev.mmatokovic.pantrio.infra.job.QuartzConfig.TRIGGER_NAME;
-
 @RestController
 @Tag(name = "Job")
 @RequestMapping(path = "/pull", version = "v1+")
@@ -46,23 +43,23 @@ public class JobManagementController {
 
     @DeleteMapping("/job")
     public ResponseEntity<@NonNull Void> interruptJob() {
-        jobManagementService.interrupt(JOB_NAME);
+        jobManagementService.interrupt();
         return ResponseEntity.accepted().build();
     }
 
     @PutMapping("/job")
     public ResponseEntity<String> rescheduleJob(@RequestParam("cron") String cron) {
-        return ResponseEntity.ok(jobManagementService.reschedule(TRIGGER_NAME, cron).toString());
+        return ResponseEntity.ok(jobManagementService.reschedule(cron).toString());
     }
 
     @PutMapping("/job/state")
     public ResponseEntity<@NonNull Void> changeJobState(@RequestParam("state") JobStateEnum state) {
-        jobManagementService.changeState(JOB_NAME, state);
+        jobManagementService.changeState(state);
         return ResponseEntity.ok().build();
     }
 
     @GetMapping(value = "/job", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, String>> getJobStatus() {
-        return ResponseEntity.ok(Map.of("state", jobManagementService.getJobStatus(TRIGGER_NAME)));
+        return ResponseEntity.ok(Map.of("state", jobManagementService.getJobStatus()));
     }
 }
