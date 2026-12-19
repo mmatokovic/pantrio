@@ -1,5 +1,6 @@
 package dev.mmatokovic.pantrio.api;
 
+import dev.mmatokovic.pantrio.app.storage.StockService;
 import dev.mmatokovic.pantrio.app.storage.StorageService;
 import dev.mmatokovic.pantrio.domain.storage.StorageItemRequest;
 import dev.mmatokovic.pantrio.domain.storage.StorageItemResponse;
@@ -35,6 +36,7 @@ import java.util.List;
 public class StorageController {
 
     private final StorageService storageService;
+    private final StockService stockService;
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<StorageResponse>> index(@ParameterObject @PageableDefault(sort = "id") Pageable pageable) {
@@ -69,33 +71,33 @@ public class StorageController {
     @PostMapping(value = "/{storageId}/items", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<StorageItemResponse> addItem(@PathVariable Long storageId,
                                                        @Valid @RequestBody StorageItemRequest request) {
-        StorageItemResponse instance = storageService.addInstance(storageId, request);
+        StorageItemResponse instance = stockService.addInstance(storageId, request);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{itemId}").buildAndExpand(request.itemId()).toUri();
         return ResponseEntity.created(location).body(instance);
     }
 
     @GetMapping(value = "/{storageId}/items", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<StorageItemResponse>> getStock(@PathVariable Long storageId) {
-        return ResponseEntity.ok(storageService.listStock(storageId));
+        return ResponseEntity.ok(stockService.listStock(storageId));
     }
 
     @GetMapping(value = "/{storageId}/items/{itemId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<StorageItemResponse> showItem(@PathVariable Long storageId,
                                                         @PathVariable Long itemId) {
-        return ResponseEntity.ok(storageService.getItem(storageId, itemId));
+        return ResponseEntity.ok(stockService.getItem(storageId, itemId));
     }
 
     @PutMapping(value = "/{storageId}/items/{itemId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<StorageItemResponse> restockItem(@PathVariable Long storageId,
                                                            @PathVariable Long itemId,
                                                            @Valid @RequestBody StorageItemUpdateRequest request) {
-        return ResponseEntity.ok(storageService.updateInstance(storageId, itemId, request));
+        return ResponseEntity.ok(stockService.updateInstance(storageId, itemId, request));
     }
 
     @DeleteMapping("/{storageId}/items/{itemId}")
     public ResponseEntity<@NonNull Void> consumeItem(@PathVariable Long storageId,
                                                      @PathVariable Long itemId) {
-        storageService.deleteInstance(storageId, itemId);
+        stockService.deleteInstance(storageId, itemId);
         return ResponseEntity.noContent().build();
     }
 }
