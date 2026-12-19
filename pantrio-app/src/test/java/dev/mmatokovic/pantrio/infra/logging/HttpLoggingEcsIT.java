@@ -69,6 +69,8 @@ class HttpLoggingEcsIT extends BaseIntegrationTest {
                 assertThat(event.path("message").asString()).isEqualTo("HTTP outbound response headers received");
                 assertThat(event.at("/http/request/method").asString()).isEqualTo("GET");
                 assertThat(event.at("/http/response/status_code").asInt()).isEqualTo(429);
+                assertThat(event.at("/trace/id").asString()).isEqualTo(traceId);
+                assertThat(event.at("/span/id").asString()).matches("[0-9a-f]{16}");
                 assertThat(event.at("/event/duration").isIntegralNumber()).isTrue();
             });
         assertThat(events)

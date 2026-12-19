@@ -11,15 +11,16 @@ public final class HttpLoggingUtils {
     }
 
     public static LoggingEventBuilder withTraceContext(LoggingEventBuilder event) {
+        var result = event;
         var traceId = MDC.get("traceId");
         var spanId = MDC.get("spanId");
         if (traceId != null) {
-            event.addKeyValue("trace.id", traceId);
+            result = result.addKeyValue("trace.id", traceId);
         }
         if (spanId != null) {
-            event.addKeyValue("span.id", spanId);
+            result = result.addKeyValue("span.id", spanId);
         }
-        return event;
+        return result;
     }
 
     static LoggingEventBuilder eventForStatus(Logger logger, int status) {

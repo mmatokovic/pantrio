@@ -50,7 +50,7 @@ final class HttpLoggingFilter extends OncePerRequestFilter {
                 .addKeyValue("event.duration", System.nanoTime() - startNanos)
                 .addKeyValue("error.type", e.getClass().getName());
             if (response.isCommitted()) {
-                event.addKeyValue("http.response.status_code", response.getStatus());
+                event = event.addKeyValue("http.response.status_code", response.getStatus());
             }
             event.log("HTTP request failed");
             throw e;

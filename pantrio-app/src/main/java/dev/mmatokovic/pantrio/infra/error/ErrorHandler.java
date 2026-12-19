@@ -139,12 +139,12 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
             .addKeyValue("http.response.status_code", status.value())
             .addKeyValue("error.type", ex.getClass().getName());
         if (ex instanceof ProductLookupException lookupFailure) {
-            event.addKeyValue("error.code", lookupFailure.reason().name());
+            event = event.addKeyValue("error.code", lookupFailure.reason().name());
         } else if (status.is5xxServerError()) {
             var frames = ex.getStackTrace();
             if (frames.length > 0) {
                 var origin = frames[0];
-                event.addKeyValue("error.origin.function", origin.getClassName() + "." + origin.getMethodName())
+                event = event.addKeyValue("error.origin.function", origin.getClassName() + "." + origin.getMethodName())
                     .addKeyValue("error.origin.line", origin.getLineNumber());
             }
         }
