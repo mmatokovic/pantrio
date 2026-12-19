@@ -52,7 +52,7 @@ class EnrichmentJobLauncherShould {
             .isThrownBy(launcher::start)
             .withMessage("Job itemEnrichmentJob is not accepting starts while the application is stopping");
         verifyNoMoreInteractions(job);
-        verifyNoInteractions(jobOperator, jobRepository, jobAdmission);
+        verifyNoInteractions(jobOperator, jobRepository, jobAdmission, jobExecution);
     }
 
     @Test
@@ -66,10 +66,11 @@ class EnrichmentJobLauncherShould {
         when(jobRepository.findRunningJobExecutions("itemEnrichmentJob")).thenReturn(Set.of());
         when(jobOperator.start(eq(job), any(JobParameters.class))).thenReturn(jobExecution);
         when(jobExecution.getStatus()).thenReturn(BatchStatus.FAILED);
+        when(jobExecution.getStartTime()).thenReturn(null);
 
         assertThatExceptionOfType(JobManagementException.class)
             .isThrownBy(launcher::start)
             .withMessage("Job itemEnrichmentJob failed before the batch worker started");
-        verifyNoMoreInteractions(job, jobOperator, jobRepository, jobExecution);
+        verifyNoMoreInteractions(job, jobOperator, jobRepository, jobAdmission, jobExecution);
     }
 }
