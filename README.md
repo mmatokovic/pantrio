@@ -57,7 +57,8 @@ Scheduled and manual starts share a database admission lock. A competing manual 
 a competing Quartz trigger is skipped. Jobs that were already accepted can drain on a normal shutdown.
 Allow enough platform grace for the HTTP shutdown phase (up to 60 seconds), finish submitting an already
 admitted launch (up to 5 seconds), and drain the Batch worker (up to 55 seconds before database resources close).
-Treat a forced platform kill after those waits as abrupt termination, not a successful drain.
+If metadata submission hangs past its shutdown deadline or the platform ultimately kills the process,
+use the abrupt-stop checks below; this is not a successful drain.
 
 When first deploying this lock, stop all old batch-capable replicas and block manual job starts until the
 new migration and application are in place. Old versions bypass the lock. Setting
