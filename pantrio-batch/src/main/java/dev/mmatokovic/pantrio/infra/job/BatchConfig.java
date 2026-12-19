@@ -24,8 +24,8 @@ import org.springframework.batch.infrastructure.support.transaction.Resourceless
 import org.springframework.context.annotation.Bean;
 import org.springframework.boot.batch.autoconfigure.BatchTaskExecutor;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.DependsOn;
 import org.springframework.core.task.SimpleAsyncTaskExecutor;
-import org.springframework.core.task.TaskExecutor;
 import org.springframework.resilience.InvocationRejectedException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -80,9 +80,10 @@ public class BatchConfig {
         return chunk -> transactionTemplate.executeWithoutResult(status -> itemRepository.saveAll(chunk.getItems()));
     }
 
-    @Bean
+    @Bean(destroyMethod = "close")
     @BatchTaskExecutor
-    static TaskExecutor batchTaskExecutor() {
+    @DependsOn({"entityManagerFactory", "jobRepository"})
+    static SimpleAsyncTaskExecutor batchTaskExecutor() {
         var taskExecutor = new SimpleAsyncTaskExecutor("pantrio-batch-");
         taskExecutor.setConcurrencyLimit(1);
         taskExecutor.setTaskTerminationTimeout(SHUTDOWN_WAIT.toMillis());
