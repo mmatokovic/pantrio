@@ -12,9 +12,7 @@ FROM eclipse-temurin:25-jre-alpine@sha256:69c2a26e9894016e274c880fa542956d005b37
 # The pinned base lags behind Alpine security fixes until Temurin publishes a new digest
 RUN apk upgrade --no-cache \
     && addgroup -S pantrio \
-    && adduser -S -D -H -G pantrio pantrio \
-    && mkdir -p /opt/logs \
-    && chown pantrio:pantrio /opt/logs
+    && adduser -S -D -H -G pantrio pantrio
 
 ENV SERVER_PORT=8080
 ENV TZ=Europe/Zagreb
@@ -32,6 +30,6 @@ USER pantrio
 EXPOSE 8080
 
 HEALTHCHECK --interval=15s --timeout=3s --start-period=30s --retries=3 \
-    CMD wget --no-verbose --tries=1 --spider http://localhost:${SERVER_PORT}/actuator/health/liveness || exit 1
+    CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:${SERVER_PORT}/actuator/health/readiness || exit 1
 
 ENTRYPOINT ["java", "org.springframework.boot.loader.launch.JarLauncher"]

@@ -6,5 +6,6 @@ services:
     pull_policy: never
     restart: "no"
     environment:
+      SPRING_LIQUIBASE_ENABLED: "false"
       MANAGEMENT_TRACING_EXPORT_ENABLED: "false"
       MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "false"
