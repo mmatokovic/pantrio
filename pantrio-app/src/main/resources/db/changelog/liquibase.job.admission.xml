@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="create-job-admission" author="pantrio">
+        <createTable tableName="pantrio_job_admission">
+            <column name="job_name" type="VARCHAR(100)">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_pantrio_job_admission"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="seed-item-enrichment-admission" author="pantrio">
+        <insert tableName="pantrio_job_admission">
+            <column name="job_name" value="itemEnrichmentJob"/>
+        </insert>
+        <rollback>
+            <delete tableName="pantrio_job_admission">
+                <where>job_name = 'itemEnrichmentJob'</where>
+            </delete>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

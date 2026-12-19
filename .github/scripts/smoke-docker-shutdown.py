@@ -3,7 +3,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 import subprocess
-from threading import Event, Thread
+from threading import Event, Lock, Thread
 from time import monotonic, sleep
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
@@ -64,20 +64,28 @@ SELECT 'BATCH_TERMINAL:' || status || ':' || exit_code FROM batch_job_execution;
 EXIT
 """,
     )
-    markers = {line.strip() for line in result.splitlines()}
-    if not {"ITEM_PERSISTED:1", "BATCH_TERMINAL:COMPLETED:COMPLETED"} <= markers:
+    markers = [line.strip() for line in result.splitlines()]
+    terminal_rows = [line for line in markers if line.startswith("BATCH_TERMINAL:")]
+    if markers.count("ITEM_PERSISTED:1") != 1 or terminal_rows != ["BATCH_TERMINAL:COMPLETED:COMPLETED"]:
         raise RuntimeError(f"SIGTERM did not leave enrichment and batch completion committed:\n{result}")
 
 
 def smoke():
-    lookup_started, release_lookup = Event(), Event()
+    lookup_started, release_lookup, duplicate_lookup = Event(), Event(), Event()
+    lookup_lock = Lock()
 
     class OpenFoodFactsStub(BaseHTTPRequestHandler):
         def do_GET(self):
             if urlsplit(self.path).path != f"/api/v2/product/{BARCODE}":
                 self.send_error(404)
                 return
-            lookup_started.set()
+            with lookup_lock:
+                already_started = lookup_started.is_set()
+                lookup_started.set()
+            if already_started:
+                duplicate_lookup.set()
+                self.send_error(409)
+                return
             if not release_lookup.wait(timeout=35):
                 self.send_error(504)
                 return
@@ -103,6 +111,9 @@ def smoke():
             status, _ = post("/api/v1/pull/job")
             if status != 202 or not lookup_started.wait(timeout=15):
                 raise RuntimeError("Enrichment was not running against the local stub")
+            # Hold longer than the ordinary 5s OpenFoodFacts timeout; this run uses the CI 45s timeout.
+            if duplicate_lookup.wait(timeout=8):
+                raise RuntimeError("The product lookup retried before the held fixture was released")
             container = command([*COMPOSE, "ps", "-q", "app"])
             if not container:
                 raise RuntimeError("Could not identify the Pantrio app container")
@@ -112,6 +123,8 @@ def smoke():
             process_status = command(["docker", "wait", container], timeout=60)
             if process_status not in {"0", "143"}:
                 raise RuntimeError(f"Unexpected Pantrio process status after SIGTERM: {process_status}")
+            if duplicate_lookup.is_set():
+                raise RuntimeError("The held product lookup was unexpectedly retried")
             verify_oracle(item_id)
             print("SIGTERM drained the in-flight enrichment and committed the item and completed job.")
         finally:

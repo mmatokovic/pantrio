@@ -3,12 +3,16 @@ package dev.mmatokovic.pantrio.api;
 import dev.mmatokovic.pantrio.BaseIntegrationTest;
 import dev.mmatokovic.pantrio.domain.exception.NoSuchElementFoundException;
 import dev.mmatokovic.pantrio.domain.product.Product;
+import dev.mmatokovic.pantrio.domain.product.ProductLookupException;
+import dev.mmatokovic.pantrio.domain.product.ProductLookupException.ReasonEnum;
 import dev.mmatokovic.pantrio.domain.product.ProductRepository;
 import dev.mmatokovic.pantrio.domain.product.ProductResponse;
 import dev.mmatokovic.pantrio.infra.error.ErrorResponse;
 import io.restassured.RestAssured;
 import io.restassured.common.mapper.TypeRef;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.quartz.CronTrigger;
 import org.quartz.Scheduler;
 import org.quartz.Trigger;
@@ -16,13 +20,13 @@ import org.quartz.TriggerKey;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
-import org.springframework.resilience.InvocationRejectedException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import static dev.mmatokovic.pantrio.infra.job.QuartzConfig.JOB_NAME;
 import static dev.mmatokovic.pantrio.infra.job.QuartzConfig.TRIGGER_NAME;
@@ -151,14 +155,15 @@ class JobManagementControllerIT extends BaseIntegrationTest {
             mapWithNulls(BigDecimal.TWO, "Homemade jam"));
     }
 
-    @Test
-    void executeJob_skipsThrottledItemWithoutMarkingItAndEnrichesRemainingItems() {
+    @ParameterizedTest
+    @MethodSource("deferredLookupFailures")
+    void executeJob_skipsTemporaryLookupFailureWithoutMarkingItAndEnrichesRemainingItems(RuntimeException failure) {
         jdbcTemplate.execute("DELETE FROM ITEM_INSTANCE");
         jdbcTemplate.execute("DELETE FROM ITEMS");
         jdbcTemplate.update("INSERT INTO items (id, name, barcode, created_at) VALUES (1, 'Jam', '000000000000', CURRENT_TIMESTAMP)");
         jdbcTemplate.update("INSERT INTO items (id, name, barcode, created_at) VALUES (2, 'Unknown', '737628064502', CURRENT_TIMESTAMP)");
         when(productRepository.getProductByBarcode("000000000000"))
-            .thenThrow(new InvocationRejectedException("OpenFoodFacts concurrency limit reached", productRepository));
+            .thenThrow(failure);
         when(productRepository.getProductByBarcode("737628064502"))
             .thenReturn(new Product("737628064502", "Pasta", 500L, "g", "https://example.com/pasta.jpg"));
         var previousExecutionId = jdbcTemplate.queryForObject("SELECT COALESCE(MAX(job_execution_id), 0) FROM batch_job_execution", Long.class);
@@ -181,6 +186,12 @@ class JobManagementControllerIT extends BaseIntegrationTest {
             .containsExactly(1L);
         assertThat(jdbcTemplate.queryForList("SELECT name FROM items WHERE enriched_at IS NULL", String.class)).containsExactly("Jam");
         assertThat(jdbcTemplate.queryForList("SELECT name FROM items WHERE enriched_at IS NOT NULL", String.class)).containsExactly("Pasta");
+    }
+
+    private static Stream<RuntimeException> deferredLookupFailures() {
+        return Stream.of(
+            new ProductLookupException(ReasonEnum.CAPACITY, "OpenFoodFacts concurrency limit reached"),
+            new ProductLookupException(ReasonEnum.PROVIDER_FAILURE, "OpenFoodFacts request failed"));
     }
 
     @Test

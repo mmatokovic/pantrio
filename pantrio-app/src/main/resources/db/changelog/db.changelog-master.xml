@@ -13,4 +13,5 @@
     <include file="liquibase.quartz.init.xml" relativeToChangelogFile="true"/>
     <include file="liquibase.items.enrichment.xml" relativeToChangelogFile="true"/>
     <include file="liquibase.sequences.align.xml" relativeToChangelogFile="true"/>
+    <include file="liquibase.job.admission.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>
