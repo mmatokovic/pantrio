@@ -6,7 +6,6 @@ import org.springframework.boot.context.properties.source.MapConfigurationProper
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -18,15 +17,14 @@ class HttpLoggingPropertiesShould {
             .bindOrCreate("pantrio.logging.http", HttpLoggingProperties.class);
 
         assertThat(properties).isEqualTo(new HttpLoggingProperties(
-            8192,
-            List.of("actuator", "swagger-ui", "v3/api-docs"),
-            Set.of("authorization", "proxy-authorization", "cookie", "set-cookie")));
+            List.of("actuator", "swagger-ui", "v3/api-docs")));
     }
 
     @Test
-    void construct_keepConfiguredValuesAndLowercaseHeaders() {
-        var properties = new HttpLoggingProperties(100, List.of("health"), Set.of("X-Api-Key"));
+    void bind_keepConfiguredExcludedPaths() {
+        var properties = new Binder(new MapConfigurationPropertySource(Map.of("pantrio.logging.http.excluded-paths[0]", "health")))
+            .bindOrCreate("pantrio.logging.http", HttpLoggingProperties.class);
 
-        assertThat(properties).isEqualTo(new HttpLoggingProperties(100, List.of("health"), Set.of("x-api-key")));
+        assertThat(properties).isEqualTo(new HttpLoggingProperties(List.of("health")));
     }
 }

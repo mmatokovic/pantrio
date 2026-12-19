@@ -41,6 +41,14 @@ Set `PANTRIO_BATCH_JOB_ENABLED=false` before starting Compose to disable schedul
 ./mvnw clean verify   # build, Checkstyle, Error Prone, unit + ArchUnit tests, Oracle integration tests
 ```
 
+## HTTP logging
+
+HTTP logs record the method, matched route (or `unmatched`), status and duration for inbound requests,
+and the upstream hostname, status and time to response headers for outbound calls. Durations use nanoseconds.
+Inbound responses include `X-Request-Id` for correlation on logged routes. HTTP logs do not capture bodies,
+headers, query strings or raw URLs. The former `pantrio.logging.http.max-body-bytes` and
+`pantrio.logging.http.excluded-headers` settings are no longer used.
+
 ## Endpoints
 
 Endpoints are versioned in the path (`/api/v1/...`, `/api/v2/...`, Spring Framework 7 API versioning); an unsupported version, or a path that does not exist in that version, answers 400. v2 is v1 with two differences: `PUT /api/v2/items/{id}` replaces the whole item (omitted optional fields are cleared, v1 keeps them; both versions require `name`), and `GET /pull/{barcode}` is gone (use `/products/{barcode}`). An unknown `sort` property answers 400. Swagger UI is at `/swagger-ui.html` and the OpenAPI document at `/v3/api-docs` (no auth). All endpoints need HTTP Basic auth as `user` / `PANTRIO_USER_PASSWORD` (role ADMIN): no credentials answer 401, the `prometheus` user (role METRICS, `/actuator/prometheus` only) answers 403. An update that races another one answers 409. The top-level `/items` and `/storages` lists return at most 100 entries per page (`size` above that is capped). Errors are `{"status", "message", "errors": [{"field", "detail"}]}` (`ErrorResponse`).
