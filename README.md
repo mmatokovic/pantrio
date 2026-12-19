@@ -51,6 +51,21 @@ Set `PANTRIO_BATCH_JOB_ENABLED=false` before starting Compose to disable schedul
 ./mvnw clean verify   # build, Checkstyle, Error Prone, unit + ArchUnit tests, Oracle integration tests
 ```
 
+## Enrichment job operations
+
+Scheduled and manual starts share a database admission lock. A competing manual request receives 409;
+a competing Quartz trigger is skipped. Jobs that were already accepted can drain on a normal shutdown.
+Allow enough platform grace for the HTTP shutdown phase (up to 60 seconds) and the Batch worker drain
+(up to 55 seconds before database resources are closed).
+
+An abrupt stop can leave a Batch execution in `STARTING`, `STARTED`, or `STOPPING`. Subsequent launches
+intentionally stay blocked: elapsed time is not proof the old worker has stopped. Confirm that the worker
+is dead and cannot resume, pause scheduled starts, and prevent manual starts while investigating.
+Use an operator-controlled Spring Batch `JobOperator.recover(JobExecution)` procedure rather than updating
+the metadata tables by hand. Verify the execution is no longer running, then enable launches again.
+If recovery refuses the execution or the worker cannot be verified dead, leave admission blocked and
+investigate before retrying. Already committed enrichment is not repeated by a new run.
+
 ## HTTP logging
 
 HTTP logs record the method, matched route (or `unmatched`), status and duration for inbound requests,
