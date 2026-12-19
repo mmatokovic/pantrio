@@ -9,6 +9,10 @@ import dev.mmatokovic.pantrio.infra.exception.NoSuchElementFoundException;
 import io.restassured.RestAssured;
 import io.restassured.common.mapper.TypeRef;
 import org.junit.jupiter.api.Test;
+import org.quartz.CronTrigger;
+import org.quartz.Scheduler;
+import org.quartz.Trigger;
+import org.quartz.TriggerKey;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -20,6 +24,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static dev.mmatokovic.pantrio.infra.job.QuartzConfig.JOB_NAME;
+import static dev.mmatokovic.pantrio.infra.job.QuartzConfig.TRIGGER_NAME;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.when;
@@ -32,6 +37,9 @@ class JobManagementControllerIT extends BaseIntegrationTest {
 
     @Autowired
     private JobRepository jobRepository;
+
+    @Autowired
+    private Scheduler scheduler;
 
     private static Map<String, Object> mapWithNulls(BigDecimal id, String name) {
         var row = new HashMap<String, Object>();
@@ -153,6 +161,49 @@ class JobManagementControllerIT extends BaseIntegrationTest {
             .extract().as(ErrorResponse.class);
 
         assertThat(response).isEqualTo(new ErrorResponse(409, "Job itemEnrichmentJob is not running", null));
+    }
+
+    @Test
+    void rescheduleJob_changesCronWithoutResumingPausedJob() throws Exception {
+        var triggerKey = TriggerKey.triggerKey(TRIGGER_NAME);
+        var originalTrigger = scheduler.getTrigger(triggerKey);
+        var originalState = scheduler.getTriggerState(triggerKey);
+        var cron = "0 0 12 * * ?";
+
+        try {
+            RestAssured.given()
+                .auth().basic(USER_NAME, USER_PWD)
+                .queryParam("state", "pause")
+                .when()
+                .put("/api/v1/pull/job/state")
+                .then()
+                .statusCode(HttpStatus.OK.value());
+
+            RestAssured.given()
+                .auth().basic(USER_NAME, USER_PWD)
+                .queryParam("cron", cron)
+                .when()
+                .put("/api/v1/pull/job")
+                .then()
+                .statusCode(HttpStatus.OK.value());
+
+            Map<String, String> response = RestAssured.given()
+                .auth().basic(USER_NAME, USER_PWD)
+                .when()
+                .get("/api/v1/pull/job")
+                .then()
+                .statusCode(HttpStatus.OK.value())
+                .extract().as(new TypeRef<>() { });
+
+            assertThat(response).isEqualTo(Map.of("state", "PAUSED"));
+            assertThat(scheduler.getTrigger(triggerKey))
+                .isInstanceOfSatisfying(CronTrigger.class, trigger -> assertThat(trigger.getCronExpression()).isEqualTo(cron));
+        } finally {
+            scheduler.rescheduleJob(triggerKey, originalTrigger);
+            if (originalState == Trigger.TriggerState.PAUSED) {
+                scheduler.pauseTrigger(triggerKey);
+            }
+        }
     }
 
     @Test

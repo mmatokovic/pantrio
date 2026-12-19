@@ -12,6 +12,7 @@ import org.quartz.CronTrigger;
 import org.quartz.JobKey;
 import org.quartz.Scheduler;
 import org.quartz.SchedulerException;
+import org.quartz.Trigger;
 import org.quartz.TriggerKey;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.JobExecutionException;
@@ -92,9 +93,13 @@ public class JobManagementServiceImpl implements JobManagementService {
             if (newTrigger.getFireTimeAfter(now) == null) {
                 throw new InvalidRequestException("Cron expression has no future fire time: " + cron);
             }
+            var wasPaused = scheduler.getTriggerState(triggerKey) == Trigger.TriggerState.PAUSED;
             var nextFireTime = scheduler.rescheduleJob(triggerKey, newTrigger);
             if (nextFireTime == null) {
                 throw new NoSuchElementFoundException("Cron trigger " + triggerName + " not found");
+            }
+            if (wasPaused) {
+                scheduler.pauseTrigger(triggerKey);
             }
             return LocalDateTime.ofInstant(nextFireTime.toInstant(), clock.getZone());
         } catch (SchedulerException e) {
