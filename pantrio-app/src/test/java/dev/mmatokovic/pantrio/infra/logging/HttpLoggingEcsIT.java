@@ -49,7 +49,7 @@ class HttpLoggingEcsIT extends BaseIntegrationTest {
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(requestEvents(output.getOut(), mapper, requestId))
             .as("ECS completion for request %s", requestId)
             .filteredOn(HttpLoggingEcsIT::isInboundCompletion)
-            .singleElement());
+            .hasSize(1));
 
         var stdout = output.getOut();
         var events = requestEvents(stdout, mapper, requestId);
