@@ -65,6 +65,40 @@ class ItemShould {
     }
 
     @Test
+    void update_resetEnrichment_whenBarcodeChanges() {
+        var item = Item.create("Milk", null, "8000500179864", null, null, false, NOW);
+        item.markEnrichmentAttempted(ENRICHED_AT);
+
+        item.update(null, null, "737628064502", null, null, null, LATER);
+
+        assertThat(item)
+            .extracting(Item::getBarcode, Item::getEnrichedAt)
+            .containsExactly("737628064502", null);
+    }
+
+    @Test
+    void update_preserveEnrichment_whenBarcodeIsUnchanged() {
+        var item = Item.create("Milk", null, "8000500179864", null, null, false, NOW);
+        item.markEnrichmentAttempted(ENRICHED_AT);
+
+        item.update(null, null, "8000500179864", null, null, null, LATER);
+
+        assertThat(item.getEnrichedAt()).isEqualTo(ENRICHED_AT);
+    }
+
+    @Test
+    void replace_resetEnrichment_whenBarcodeIsRemoved() {
+        var item = Item.create("Milk", null, "8000500179864", null, null, false, NOW);
+        item.markEnrichmentAttempted(ENRICHED_AT);
+
+        item.replace("Milk", null, null, null, null, false, LATER);
+
+        assertThat(item)
+            .extracting(Item::getBarcode, Item::getEnrichedAt)
+            .containsExactly(null, null);
+    }
+
+    @Test
     void enrich_keepUnit_whenProductHasNone() {
         var item = Item.create("unknown", null, "737628064502", UnitEnum.PCS, null, false, NOW);
 
