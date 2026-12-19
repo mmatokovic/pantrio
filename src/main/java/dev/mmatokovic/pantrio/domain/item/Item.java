@@ -16,6 +16,7 @@ import lombok.NoArgsConstructor;
 import org.jspecify.annotations.Nullable;
 
 import java.time.LocalDateTime;
+import java.util.Objects;
 
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -94,7 +95,7 @@ public class Item {
             this.remarks = remarks;
         }
         if (barcode != null) {
-            this.barcode = barcode;
+            changeBarcode(barcode);
         }
         if (unit != null) {
             this.unit = unit;
@@ -117,11 +118,18 @@ public class Item {
                         LocalDateTime now) {
         this.name = name;
         this.remarks = remarks;
-        this.barcode = barcode;
+        changeBarcode(barcode);
         this.unit = unit;
         this.pictureUrl = pictureUrl;
         this.disabled = disabled != null && disabled;
         updatedAt = now;
+    }
+
+    private void changeBarcode(@Nullable String barcode) {
+        if (!Objects.equals(this.barcode, barcode)) {
+            this.barcode = barcode;
+            enrichedAt = null;
+        }
     }
 
     public void enrich(@Nullable String productName,
