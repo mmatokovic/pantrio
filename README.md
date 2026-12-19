@@ -36,7 +36,7 @@ Endpoints are versioned in the path (`/api/v1/...`, `/api/v2/...`, Spring Framew
 | GET | `/api/v1/storages/{id}` | 200 | 404 | One storage |
 | PUT | `/api/v1/storages/{id}` | 200 | 400, 404 | Update a storage |
 | DELETE | `/api/v1/storages/{id}` | 204 | 404, 409 | Delete a storage (409 while it holds stock) |
-| POST | `/api/v1/storages/{storageId}/items` | 201 | 400, 404 | Put an item into a storage |
+| POST | `/api/v1/storages/{storageId}/items` | 201 | 400, 404, 409 | Put an item into a storage |
 | GET | `/api/v1/storages/{storageId}/items` | 200 | 404 | Stock of a storage |
 | GET | `/api/v1/storages/{storageId}/items/{itemId}` | 200 | 404 | One stocked item |
 | PUT | `/api/v1/storages/{storageId}/items/{itemId}` | 200 | 400, 404 | Change quantity / expiry date |
