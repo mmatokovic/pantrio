@@ -35,6 +35,24 @@ class ArchitectureRule {
         .resideInAnyPackage("dev.mmatokovic.pantrio.api..");
 
     @ArchTest
+    public static final ArchRule apiMustUseApplicationUseCasesRatherThanRepositories = ArchRuleDefinition.noClasses()
+        .that().resideInAPackage("dev.mmatokovic.pantrio.api..")
+        .should().dependOnClassesThat().haveSimpleNameEndingWith("Repository")
+        .because("controllers should delegate to use cases rather than bypass application behavior");
+
+    @ArchTest
+    public static final ArchRule apiMustNotExposePersistenceEntities = ArchRuleDefinition.noClasses()
+        .that().resideInAPackage("dev.mmatokovic.pantrio.api..")
+        .should().dependOnClassesThat().areAnnotatedWith(Entity.class)
+        .because("the HTTP contract uses DTOs rather than persistence entities");
+
+    @ArchTest
+    public static final ArchRule domainMustNotDependOnWebTransport = ArchRuleDefinition.noClasses()
+        .that().resideInAPackage("dev.mmatokovic.pantrio.domain..")
+        .should().dependOnClassesThat().resideInAnyPackage("jakarta.servlet..", "org.springframework.web..", "org.springframework.http..")
+        .because("domain behavior should be usable without an HTTP request");
+
+    @ArchTest
     public static final ArchRule packageStructureRule = ArchRuleDefinition.classes()
         .that(DescribedPredicate.not(resideInAnyPackage("dev.mmatokovic.pantrio", "dev.mmatokovic.pantrio.archunit")))
         .should().resideInAnyPackage("dev.mmatokovic.pantrio.app..", "dev.mmatokovic.pantrio.infra..", "dev.mmatokovic.pantrio.api..", "dev.mmatokovic.pantrio.domain..");
