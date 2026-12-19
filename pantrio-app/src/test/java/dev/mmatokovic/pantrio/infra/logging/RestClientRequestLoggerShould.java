@@ -44,10 +44,10 @@ class RestClientRequestLoggerShould {
         try {
             assertThat(new RestClientRequestLogger().intercept(request, body, execution)).isSameAs(response);
             assertThat(appender.list).singleElement().satisfies(event -> {
-                assertThat(event.getFormattedMessage()).isEqualTo("HTTP POST outbound response headers received");
+                assertThat(event.getFormattedMessage()).isEqualTo("HTTP outbound response headers received");
                 assertThat(event.getKeyValuePairs()).extracting(pair -> pair.key)
-                    .containsExactly("server.address", "http.status_code", "event.duration");
-                assertThat(event.getKeyValuePairs()).extracting(pair -> pair.value).startsWith("upstream.example", 400);
+                    .containsExactly("http.request.method", "server.address", "http.response.status_code", "event.duration");
+                assertThat(event.getKeyValuePairs()).extracting(pair -> pair.value).startsWith("POST", "upstream.example", 400);
             });
             verifyNoMoreInteractions(execution, response);
         } finally {

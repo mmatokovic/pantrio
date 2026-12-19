@@ -5,6 +5,7 @@ import dev.mmatokovic.pantrio.domain.exception.ConflictException;
 import dev.mmatokovic.pantrio.domain.exception.InvalidRequestException;
 import dev.mmatokovic.pantrio.domain.exception.NoSuchElementFoundException;
 import dev.mmatokovic.pantrio.domain.product.ProductLookupException;
+import dev.mmatokovic.pantrio.infra.logging.HttpLoggingUtils;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
@@ -122,11 +123,7 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
                                                           @NonNull HttpHeaders headers,
                                                           @NonNull HttpStatusCode status,
                                                           @NonNull WebRequest request) {
-        (status.is5xxServerError() ? log.atError() : log.atDebug())
-            .setCause(ex)
-            .addKeyValue("status_code", status.value())
-            .addKeyValue("error.type", ex.getClass().getName())
-            .log("Request failed: {}", request.getDescription(false));
+        logFailure(ex, status);
 
         Object response = switch (body) {
             case ErrorResponse errorResponse -> errorResponse;
@@ -135,6 +132,23 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
             case null, default -> new ErrorResponse(status.value(), fallbackMessage(ex), null);
         };
         return super.handleExceptionInternal(ex, response, headers, status, request);
+    }
+
+    private static void logFailure(Exception ex, HttpStatusCode status) {
+        var event = HttpLoggingUtils.withTraceContext(status.is5xxServerError() ? log.atError() : log.atDebug())
+            .addKeyValue("http.response.status_code", status.value())
+            .addKeyValue("error.type", ex.getClass().getName());
+        if (ex instanceof ProductLookupException lookupFailure) {
+            event = event.addKeyValue("error.code", lookupFailure.reason().name());
+        } else if (status.is5xxServerError()) {
+            var frames = ex.getStackTrace();
+            if (frames.length > 0) {
+                var origin = frames[0];
+                event = event.addKeyValue("error.origin.function", origin.getClassName() + "." + origin.getMethodName())
+                    .addKeyValue("error.origin.line", origin.getLineNumber());
+            }
+        }
+        event.log("Request failed");
     }
 
     private @Nullable ResponseEntity<Object> respond(Exception ex, HttpStatus status, String message, WebRequest request) {

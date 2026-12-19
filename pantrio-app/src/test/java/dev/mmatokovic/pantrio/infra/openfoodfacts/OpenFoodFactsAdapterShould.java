@@ -30,8 +30,10 @@ class OpenFoodFactsAdapterShould {
 
         assertThatExceptionOfType(ProductLookupException.class)
             .isThrownBy(() -> openFoodFactsAdapter.getProductByBarcode("737628064502"))
-            .withCause(rejection)
-            .satisfies(ex -> assertThat(ex.reason()).isEqualTo(ReasonEnum.CAPACITY));
+            .satisfies(ex -> {
+                assertThat(ex.reason()).isEqualTo(ReasonEnum.CAPACITY);
+                assertThat(ex.getCause()).isNull();
+            });
 
         verifyNoMoreInteractions(openFoodFactsLookup);
     }
