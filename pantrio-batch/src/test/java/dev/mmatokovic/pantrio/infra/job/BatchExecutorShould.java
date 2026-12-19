@@ -1,6 +1,7 @@
 package dev.mmatokovic.pantrio.infra.job;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.core.task.SimpleAsyncTaskExecutor;
 
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
@@ -19,7 +20,7 @@ class BatchExecutorShould {
         var release = new CountDownLatch(1);
         var completed = new AtomicBoolean();
 
-        try (var executor = BatchConfig.batchTaskExecutor(); var shutdown = Executors.newSingleThreadExecutor()) {
+        try (var executor = (SimpleAsyncTaskExecutor) BatchConfig.batchTaskExecutor(); var shutdown = Executors.newSingleThreadExecutor()) {
             executor.execute(() -> {
                 entered.countDown();
                 try {
