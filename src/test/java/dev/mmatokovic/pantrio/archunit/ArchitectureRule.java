@@ -41,6 +41,13 @@ class ArchitectureRule {
         .because("controllers should delegate to use cases rather than bypass application behavior");
 
     @ArchTest
+    public static final ArchRule apiMustNotDependOnSchedulingDetails = ArchRuleDefinition.noClasses()
+        .that().resideInAPackage("dev.mmatokovic.pantrio.api..")
+        .should().dependOnClassesThat()
+        .resideInAnyPackage("dev.mmatokovic.pantrio.infra.job..", "org.quartz..", "org.springframework.batch..")
+        .because("the HTTP layer delegates scheduling to the application use case");
+
+    @ArchTest
     public static final ArchRule apiMustNotExposePersistenceEntities = ArchRuleDefinition.noClasses()
         .that().resideInAPackage("dev.mmatokovic.pantrio.api..")
         .should().dependOnClassesThat().areAnnotatedWith(Entity.class)
