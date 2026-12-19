@@ -3,12 +3,13 @@ package dev.mmatokovic.pantrio.infra.openfoodfacts;
 import dev.mmatokovic.pantrio.BaseIntegrationTest;
 import dev.mmatokovic.pantrio.domain.exception.NoSuchElementFoundException;
 import dev.mmatokovic.pantrio.domain.product.Product;
+import dev.mmatokovic.pantrio.domain.product.ProductLookupException;
+import dev.mmatokovic.pantrio.domain.product.ProductLookupException.ReasonEnum;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.client.HttpServerErrorException;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
@@ -106,19 +107,33 @@ class OpenFoodFactsAdapterIT extends BaseIntegrationTest {
     void getProductByBarcode_retryIncompleteResponse(String body) {
         stubFor(get(urlPathEqualTo("/api/v2/product/737628064502")).willReturn(okJson(body)));
 
-        assertThatExceptionOfType(HttpServerErrorException.class)
+        assertThatExceptionOfType(ProductLookupException.class)
             .isThrownBy(() -> openFoodFactsAdapter.getProductByBarcode("737628064502"))
-            .satisfies(e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY));
+            .satisfies(e -> assertThat(e.reason()).isEqualTo(ReasonEnum.PROVIDER_FAILURE));
         verify(3, getRequestedFor(urlPathEqualTo("/api/v2/product/737628064502")));
     }
 
-    @Test
-    void getProductByBarcode_throwServerError_whenRetriesAreExhausted() {
+    @ParameterizedTest
+    @CsvSource({"429, 6", "500, 3"})
+    void getProductByBarcode_throwProviderFailure_whenRetriesAreExhausted(int status, int expectedRequests) {
         stubFor(get(urlPathEqualTo("/api/v2/product/737628064502"))
-            .willReturn(aResponse().withStatus(500)));
+            .willReturn(aResponse().withStatus(status)));
 
-        assertThatExceptionOfType(HttpServerErrorException.class)
-            .isThrownBy(() -> openFoodFactsAdapter.getProductByBarcode("737628064502"));
-        verify(3, getRequestedFor(urlPathEqualTo("/api/v2/product/737628064502")));
+        assertThatExceptionOfType(ProductLookupException.class)
+            .isThrownBy(() -> openFoodFactsAdapter.getProductByBarcode("737628064502"))
+            .satisfies(ex -> assertThat(ex.reason()).isEqualTo(ReasonEnum.PROVIDER_FAILURE));
+        // Two Spring retries give three invocations; Apache sends two wire requests per invocation for this 429 fixture.
+        verify(expectedRequests, getRequestedFor(urlPathEqualTo("/api/v2/product/737628064502")));
+    }
+
+    @Test
+    void getProductByBarcode_notRetryUnexpectedClientError() {
+        stubFor(get(urlPathEqualTo("/api/v2/product/737628064502"))
+            .willReturn(aResponse().withStatus(403)));
+
+        assertThatExceptionOfType(ProductLookupException.class)
+            .isThrownBy(() -> openFoodFactsAdapter.getProductByBarcode("737628064502"))
+            .satisfies(ex -> assertThat(ex.reason()).isEqualTo(ReasonEnum.UNEXPECTED));
+        verify(1, getRequestedFor(urlPathEqualTo("/api/v2/product/737628064502")));
     }
 }

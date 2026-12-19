@@ -4,6 +4,7 @@ import dev.mmatokovic.pantrio.app.job.JobManagementException;
 import dev.mmatokovic.pantrio.domain.exception.ConflictException;
 import dev.mmatokovic.pantrio.domain.exception.InvalidRequestException;
 import dev.mmatokovic.pantrio.domain.exception.NoSuchElementFoundException;
+import dev.mmatokovic.pantrio.domain.product.ProductLookupException;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
@@ -16,14 +17,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
-import org.springframework.resilience.InvocationRejectedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
-import org.springframework.web.client.HttpServerErrorException;
-import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
@@ -70,24 +68,19 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
         return respond(ex, HttpStatus.CONFLICT, Objects.requireNonNullElse(ex.getMessage(), "Duplicate resource"), request);
     }
 
-    @ExceptionHandler(HttpServerErrorException.class)
-    @Nullable ResponseEntity<Object> handleUpstreamServerError(HttpServerErrorException ex, WebRequest request) {
-        return respond(ex, HttpStatus.BAD_GATEWAY, "External service returned an error", request);
-    }
-
-    @ExceptionHandler(InvocationRejectedException.class)
-    @Nullable ResponseEntity<Object> handleInvocationRejected(InvocationRejectedException ex, WebRequest request) {
-        return respond(ex, HttpStatus.SERVICE_UNAVAILABLE, "External service is busy, try again later", request);
+    @ExceptionHandler(ProductLookupException.class)
+    @Nullable ResponseEntity<Object> handleProductLookupFailure(ProductLookupException ex, WebRequest request) {
+        return switch (ex.reason()) {
+            case PROVIDER_FAILURE -> respond(ex, HttpStatus.BAD_GATEWAY, "External service returned an error", request);
+            case UNREACHABLE -> respond(ex, HttpStatus.SERVICE_UNAVAILABLE, "External service is unreachable", request);
+            case CAPACITY -> respond(ex, HttpStatus.SERVICE_UNAVAILABLE, "External service is busy, try again later", request);
+            case UNEXPECTED -> handleGlobalException(ex, request);
+        };
     }
 
     @ExceptionHandler(PropertyReferenceException.class)
     @Nullable ResponseEntity<Object> handlePropertyReference(PropertyReferenceException ex, WebRequest request) {
         return respond(ex, HttpStatus.BAD_REQUEST, "Unknown sort property: " + ex.getPropertyName(), request);
-    }
-
-    @ExceptionHandler(ResourceAccessException.class)
-    @Nullable ResponseEntity<Object> handleResourceAccessError(ResourceAccessException ex, WebRequest request) {
-        return respond(ex, HttpStatus.SERVICE_UNAVAILABLE, "External service is unreachable", request);
     }
 
     @Override

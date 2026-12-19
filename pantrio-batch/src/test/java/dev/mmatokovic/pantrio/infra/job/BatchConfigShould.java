@@ -5,13 +5,14 @@ import dev.mmatokovic.pantrio.domain.item.Item;
 import dev.mmatokovic.pantrio.domain.item.ItemRepository;
 import dev.mmatokovic.pantrio.domain.item.UnitEnum;
 import dev.mmatokovic.pantrio.domain.product.Product;
+import dev.mmatokovic.pantrio.domain.product.ProductLookupException;
+import dev.mmatokovic.pantrio.domain.product.ProductLookupException.ReasonEnum;
 import dev.mmatokovic.pantrio.domain.product.ProductRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.batch.core.repository.JobRepository;
-import org.springframework.web.client.ResourceAccessException;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -133,11 +134,11 @@ class BatchConfigShould {
     @Test
     void processor_rethrowUpstreamFailure_soTheStepCanSkipTheItem() {
         var processor = new BatchConfig(jobRepository).processor(itemRepository, productRepository, CLOCK);
-        var error = new ResourceAccessException("Read timed out");
+        var error = new ProductLookupException(ReasonEnum.UNREACHABLE, "Read timed out");
         when(itemRepository.findById(1L)).thenReturn(Optional.of(Item.create("Spaghetti", null, "737628064502", null, null, false, CREATED_AT)));
         when(productRepository.getProductByBarcode("737628064502")).thenThrow(error);
 
-        assertThatExceptionOfType(ResourceAccessException.class)
+        assertThatExceptionOfType(ProductLookupException.class)
             .isThrownBy(() -> processor.process(1L))
             .isEqualTo(error);
         verifyNoMoreInteractions(itemRepository, productRepository);

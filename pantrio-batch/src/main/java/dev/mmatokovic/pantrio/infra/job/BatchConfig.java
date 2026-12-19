@@ -4,6 +4,8 @@ import dev.mmatokovic.pantrio.domain.exception.NoSuchElementFoundException;
 import dev.mmatokovic.pantrio.domain.item.Item;
 import dev.mmatokovic.pantrio.domain.item.ItemRepository;
 import dev.mmatokovic.pantrio.domain.item.UnitEnum;
+import dev.mmatokovic.pantrio.domain.product.ProductLookupException;
+import dev.mmatokovic.pantrio.domain.product.ProductLookupException.ReasonEnum;
 import dev.mmatokovic.pantrio.domain.product.ProductRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,10 +28,8 @@ import org.springframework.boot.batch.autoconfigure.BatchTaskExecutor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.task.SimpleAsyncTaskExecutor;
 import org.springframework.core.task.TaskExecutor;
-import org.springframework.resilience.InvocationRejectedException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.web.client.RestClientException;
 
 import javax.sql.DataSource;
 import java.time.Clock;
@@ -100,12 +100,12 @@ public class BatchConfig {
             .processor(processor)
             .writer(writer)
             .faultTolerant()
-            .skip(RestClientException.class, InvocationRejectedException.class)
+            .skip(ProductLookupException.class)
             .skipLimit(SKIP_LIMIT)
             .skipListener(new SkipListener<>() {
                 @Override
                 public void onSkipInProcess(Long itemId, Throwable failure) {
-                    if (failure instanceof InvocationRejectedException) {
+                    if (failure instanceof ProductLookupException ex && ex.reason() == ReasonEnum.CAPACITY) {
                         log.atWarn().addKeyValue("item_id", itemId).log("OpenFoodFacts lookup deferred after concurrency limit");
                     }
                 }
