@@ -1,44 +1,21 @@
-# Migrate a Unit Test to an Integration Test
+# Pantrio tests
 
-## 1. Change to @SpringBootTest
-- replace the @ExtendWith with @SpringBootTest
-- replace @Mock with @MockBean -> replaces the bean with a Mockito mock
-- replace @InjectMocks with @Autowired -> a @SpringBootTest class feels like a Spring bean
-- add @ActiveProfiles("test") -> reads application-test.properties that changes the DB url to an in-mem H2 instance
+Run tests from the repository root with JDK 25. Integration tests need a running Docker engine.
 
-## 2. Insert to DB instead of Mocking Repos
-- instead of when(supplierRepo.findById), do a repo.save
-- instead of verify(repo.save(captor)), do:
-    - a. repo.findByName, or
-    - b. repo.findById(productId) and return the id from tested code
-- replace @MockBean with @Autowired; only SafetyClient remains a @MockBean
-- duplicate the createOk test, and run the whole test class. Does it still works?
-- uncomment the assert on getCreateDate -> it should work now (not working when using Mockito)
+```bash
+./mvnw test             # Unit and ArchUnit tests across the reactor
+./mvnw clean verify     # Also run Oracle integration tests and the OpenAPI compatibility check
+```
 
-## 3. Clean up the state from DB
-- At the beginning of the test, there should be nothing in DB
-    - Write an assert checking that in a @BeforeEach
-- Experiment with all these alternative solutions:
-    - a) in a @BeforeEach delete all products and suppliers via repo.deleteAll
-    - b) @Sql on the class level with phase=before each test, pointing to the script at classpath:/sql/cleanup.sql
-    - c) @DirtiesContext -> blows up the entire Spring Context -> has to restart -> performance hit on CI build time
-    - d) @Transactional on the test class [the best⭐️]: runs each @Test in its own transcation,
-      automatically rolled back after each test (not commited as @Transactional in PROD)
+- **Unit tests** (`*Should`): use Mockito for external collaborators. Use real generated mappers in service tests and assert the resulting values.
+- **Integration tests** (`*IT`): extend `BaseIntegrationTest` for the HTTP API. It starts the app on a random port with Oracle Free 23 in Testcontainers and WireMock for external HTTP. Keep the application transaction boundaries and seed and clean up records using the test `JdbcTemplate`; don't wrap the test class in a rollback transaction.
+- **Write operations**: assert the response and verify the committed result through a follow-up read or a database query. Include unchanged data when testing a failed operation.
+- **API contract**: `ContractFreezeIT` exports the generated and frozen OpenAPI documents. The Maven verify phase fails on incompatible changes.
 
-## 4. Emulate API responses with WireMock
-- @AutoConfigureWireMock(port=0) on class to start a WireMock HTTP server
-  (replaying responses from src/test/resources/mappings/*)
-- Set the property `safety.service.url.base=http://localhost:${wiremock.server.port}` via
-    - @TestPropertySource(properties=) on class, or
-    - add to @ActiveProfiles the "wiremock" profile to read more props from application-wiremock.properties
-- Stop mocking the SafetyClient:
-    - Remove the SafetyClient field from test -> the real class now is used
-    - remove the when..then (not needed)
+To focus on the two inventory API test classes:
 
-## 5. Startup a real DB in a Docker for tests using Testcontainers [optional]
-- extend BaseDatabaseTest and explore that class
-- remove from your class @ActiveProfile, @SpringBootTest and @Transactional (they are inherited from base test class)
-- change the name of the PRODUCT table in ONE incremental script from src/main/resources/db/migration => Test fails?
+```bash
+./mvnw -pl pantrio-app -am verify -Dit.test=ItemControllerIT,StorageControllerIT,ContractFreezeIT
+```
 
-## 6. API-level test - inspect
-- Read into ProductApiTest
+Include `ContractFreezeIT` in a targeted verify run because the OpenAPI diff reads the files it generates.

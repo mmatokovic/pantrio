@@ -147,6 +147,10 @@ class StorageControllerIT extends BaseIntegrationTest {
             .usingRecursiveComparison()
             .ignoringFields("updatedAt")
             .isEqualTo(expectedResponse);
+
+        assertThat(jdbcTemplate.queryForMap("SELECT name, description FROM storage WHERE id = 1"))
+            .containsEntry("NAME", "Pantry")
+            .containsEntry("DESCRIPTION", "Dry goods");
     }
 
     @Test
@@ -347,6 +351,11 @@ class StorageControllerIT extends BaseIntegrationTest {
             .usingRecursiveComparison()
             .ignoringFields("updatedAt")
             .isEqualTo(expectedResponse);
+
+        assertThat(jdbcTemplate.queryForObject("SELECT quantity FROM item_instance WHERE id = 100", Integer.class))
+            .isEqualTo(10);
+        assertThat(jdbcTemplate.queryForObject("SELECT TO_CHAR(expiry_date, 'YYYY-MM-DD') FROM item_instance WHERE id = 100", String.class))
+            .isEqualTo("2026-12-31");
     }
 
     @Test
