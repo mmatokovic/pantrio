@@ -46,36 +46,38 @@ class HttpLoggingEcsIT extends BaseIntegrationTest {
         var events = stdout.lines()
             .filter(line -> line.startsWith("{"))
             .map(mapper::readTree)
-            .filter(event -> requestId.equals(event.path("http.request.id").asString()))
+            .filter(event -> requestId.equals(event.at("/http/request/id").asString()))
             .toList();
         assertThat(events)
             .filteredOn(event -> "HTTP request completed".equals(event.path("message").asString()))
             .singleElement()
             .satisfies(event -> {
                 assertThat(event.path("@timestamp").asString()).isNotBlank();
-                assertThat(event.path("log.level").asString()).isEqualTo("ERROR");
-                assertThat(event.path("service.name").asString()).isEqualTo("pantrio");
-                assertThat(event.path("service.version").asString()).isNotBlank();
-                assertThat(event.path("trace.id").asString()).isEqualTo(traceId);
-                assertThat(event.path("span.id").asString()).matches("[0-9a-f]{16}");
-                assertThat(event.path("http.request.method").asString()).isEqualTo("GET");
-                assertThat(event.path("http.route").asString()).startsWith("/api/").endsWith("/products/{code}");
-                assertThat(event.path("http.response.status_code").asInt()).isEqualTo(502);
-                assertThat(event.path("event.duration").isIntegralNumber()).isTrue();
-                assertThat(event.path("event.duration").asLong()).isPositive();
+                assertThat(event.at("/log/level").asString()).isEqualTo("ERROR");
+                assertThat(event.at("/service/name").asString()).isEqualTo("pantrio");
+                assertThat(event.at("/service/version").asString()).isNotBlank();
+                assertThat(event.at("/trace/id").asString()).isEqualTo(traceId);
+                assertThat(event.at("/span/id").asString()).matches("[0-9a-f]{16}");
+                assertThat(event.at("/http/request/method").asString()).isEqualTo("GET");
+                assertThat(event.at("/http/route").asString()).startsWith("/api/").endsWith("/products/{code}");
+                assertThat(event.at("/http/response/status_code").asInt()).isEqualTo(502);
+                assertThat(event.at("/event/duration").isIntegralNumber()).isTrue();
+                assertThat(event.at("/event/duration").asLong()).isPositive();
             });
         assertThat(events)
             .anySatisfy(event -> {
                 assertThat(event.path("message").asString()).isEqualTo("HTTP outbound response headers received");
-                assertThat(event.path("http.request.method").asString()).isEqualTo("GET");
-                assertThat(event.path("http.response.status_code").asInt()).isEqualTo(429);
-                assertThat(event.path("event.duration").isIntegralNumber()).isTrue();
+                assertThat(event.at("/http/request/method").asString()).isEqualTo("GET");
+                assertThat(event.at("/http/response/status_code").asInt()).isEqualTo(429);
+                assertThat(event.at("/event/duration").isIntegralNumber()).isTrue();
             });
         assertThat(events)
             .anySatisfy(event -> {
                 assertThat(event.path("message").asString()).isEqualTo("Request failed");
-                assertThat(event.path("error.type").asString()).endsWith(".ProductLookupException");
-                assertThat(event.path("error.stack_trace").isMissingNode()).isTrue();
+                assertThat(event.at("/error/type").asString()).endsWith(".ProductLookupException");
+                assertThat(event.at("/error/code").asString()).isEqualTo("PROVIDER_FAILURE");
+                assertThat(event.at("/log/level").asString()).isEqualTo("ERROR");
+                assertThat(event.at("/error/stack_trace").isMissingNode()).isTrue();
             });
         assertThat(stdout).doesNotContain(
             "private-upstream-body-marker", "private-query-marker", "private-header-marker", "dXNlcjp1c2VycHdk",

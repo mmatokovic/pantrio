@@ -44,7 +44,7 @@ final class HttpLoggingFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
             logExchange(request, response.getStatus(), System.nanoTime() - startNanos);
         } catch (IOException | ServletException | RuntimeException e) {
-            var event = log.atError()
+            var event = HttpLoggingUtils.withTraceContext(log.atError())
                 .addKeyValue("http.request.method", request.getMethod())
                 .addKeyValue("http.route", route(request))
                 .addKeyValue("event.duration", System.nanoTime() - startNanos)
@@ -82,7 +82,7 @@ final class HttpLoggingFilter extends OncePerRequestFilter {
     }
 
     private static void logExchange(HttpServletRequest request, int status, long durationNanos) {
-        var event = HttpLoggingUtils.eventForStatus(log, status);
+        var event = HttpLoggingUtils.withTraceContext(HttpLoggingUtils.eventForStatus(log, status));
         event
             .addKeyValue("http.request.method", request.getMethod())
             .addKeyValue("http.route", route(request))

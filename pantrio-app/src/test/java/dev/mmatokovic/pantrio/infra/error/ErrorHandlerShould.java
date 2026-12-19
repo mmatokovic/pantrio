@@ -189,7 +189,7 @@ class ErrorHandlerShould {
                 assertThat(event.getFormattedMessage()).isEqualTo("Request failed");
                 assertThat(event.getThrowableProxy()).isNull();
                 assertThat(event.getKeyValuePairs()).extracting(pair -> pair.key)
-                    .containsExactly("http.response.status_code", "error.type", "log.origin.function", "log.origin.file.line");
+                    .containsExactly("http.response.status_code", "error.type", "error.origin.function", "error.origin.line");
                 assertThat(event.getKeyValuePairs()).extracting(pair -> pair.value)
                     .doesNotContain("secret detail", "/private-path-marker");
             });
