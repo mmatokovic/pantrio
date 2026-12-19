@@ -66,12 +66,13 @@ class OpenFoodFactsLookup {
                         throw new ProductLookupException(ReasonEnum.PROVIDER_FAILURE, "Rate limited by OpenFoodFacts");
                     })
                 .body(OpenFoodFactsProductResponse.class);
-        } catch (HttpServerErrorException ex) {
-            throw new ProductLookupException(ReasonEnum.PROVIDER_FAILURE, "OpenFoodFacts request failed", ex);
-        } catch (ResourceAccessException ex) {
-            throw new ProductLookupException(ReasonEnum.UNREACHABLE, "OpenFoodFacts could not be reached", ex);
-        } catch (RestClientException ex) {
-            throw new ProductLookupException(ReasonEnum.UNEXPECTED, "Unexpected OpenFoodFacts response", ex);
+        } catch (HttpServerErrorException _) {
+            // HTTP exceptions can embed the URL and provider body; batch can log the typed failure.
+            throw new ProductLookupException(ReasonEnum.PROVIDER_FAILURE, "OpenFoodFacts request failed");
+        } catch (ResourceAccessException _) {
+            throw new ProductLookupException(ReasonEnum.UNREACHABLE, "OpenFoodFacts could not be reached");
+        } catch (RestClientException _) {
+            throw new ProductLookupException(ReasonEnum.UNEXPECTED, "Unexpected OpenFoodFacts response");
         }
     }
 

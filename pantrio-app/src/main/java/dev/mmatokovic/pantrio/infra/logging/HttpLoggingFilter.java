@@ -20,15 +20,15 @@ import java.util.regex.Pattern;
 final class HttpLoggingFilter extends OncePerRequestFilter {
 
     static final String REQUEST_ID_HEADER = "X-Request-Id";
-    private static final String MDC_REQUEST_ID = "request.id";
+    static final String MDC_REQUEST_ID = "http.request.id";
     private static final Pattern REQUEST_ID_PATTERN = Pattern.compile("[A-Za-z0-9._-]{1,64}");
 
     private final HttpLoggingProperties properties;
 
     @Override
     protected boolean shouldNotFilter(@NonNull HttpServletRequest request) {
-        var path = request.getRequestURI();
-        return properties.excludedPaths().stream().anyMatch(path::contains);
+        var path = request.getRequestURI().substring(request.getContextPath().length());
+        return properties.excludedPaths().stream().anyMatch(excludedPath -> matchesExcludedPath(path, excludedPath));
     }
 
     @Override
@@ -44,11 +44,15 @@ final class HttpLoggingFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
             logExchange(request, response.getStatus(), System.nanoTime() - startNanos);
         } catch (IOException | ServletException | RuntimeException e) {
-            log.atError()
+            var event = log.atError()
+                .addKeyValue("http.request.method", request.getMethod())
                 .addKeyValue("http.route", route(request))
                 .addKeyValue("event.duration", System.nanoTime() - startNanos)
-                .addKeyValue("error.type", e.getClass().getName())
-                .log("HTTP {} request failed", request.getMethod());
+                .addKeyValue("error.type", e.getClass().getName());
+            if (response.isCommitted()) {
+                event.addKeyValue("http.response.status_code", response.getStatus());
+            }
+            event.log("HTTP request failed");
             throw e;
         } finally {
             if (previousRequestId == null) {
@@ -57,6 +61,14 @@ final class HttpLoggingFilter extends OncePerRequestFilter {
                 MDC.put(MDC_REQUEST_ID, previousRequestId);
             }
         }
+    }
+
+    private static boolean matchesExcludedPath(String path, String excludedPath) {
+        var prefix = excludedPath.startsWith("/") ? excludedPath : "/" + excludedPath;
+        if (prefix.length() > 1 && prefix.endsWith("/")) {
+            prefix = prefix.substring(0, prefix.length() - 1);
+        }
+        return path.equals(prefix) || path.startsWith(prefix + "/");
     }
 
     private static String resolveRequestId(HttpServletRequest request) {
@@ -72,9 +84,10 @@ final class HttpLoggingFilter extends OncePerRequestFilter {
     private static void logExchange(HttpServletRequest request, int status, long durationNanos) {
         var event = HttpLoggingUtils.eventForStatus(log, status);
         event
+            .addKeyValue("http.request.method", request.getMethod())
             .addKeyValue("http.route", route(request))
-            .addKeyValue("http.status_code", status)
+            .addKeyValue("http.response.status_code", status)
             .addKeyValue("event.duration", durationNanos)
-            .log("HTTP {} request completed", request.getMethod());
+            .log("HTTP request completed");
     }
 }

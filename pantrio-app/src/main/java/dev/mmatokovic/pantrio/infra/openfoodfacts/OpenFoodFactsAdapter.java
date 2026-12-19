@@ -18,8 +18,8 @@ public class OpenFoodFactsAdapter implements ProductRepository {
     public Product getProductByBarcode(String barcode) {
         try {
             return openFoodFactsLookup.getProductByBarcode(barcode);
-        } catch (InvocationRejectedException ex) {
-            throw new ProductLookupException(ReasonEnum.CAPACITY, "OpenFoodFacts concurrency limit reached", ex);
+        } catch (InvocationRejectedException _) {
+            throw new ProductLookupException(ReasonEnum.CAPACITY, "OpenFoodFacts concurrency limit reached");
         }
     }
 }

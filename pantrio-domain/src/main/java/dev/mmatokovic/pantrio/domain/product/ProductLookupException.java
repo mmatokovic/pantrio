@@ -9,11 +9,6 @@ public final class ProductLookupException extends RuntimeException {
         this.reason = reason;
     }
 
-    public ProductLookupException(ReasonEnum reason, String message, Throwable cause) {
-        super(message, cause);
-        this.reason = reason;
-    }
-
     public ReasonEnum reason() {
         return reason;
     }

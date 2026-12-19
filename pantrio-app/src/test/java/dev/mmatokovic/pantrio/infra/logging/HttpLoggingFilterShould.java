@@ -3,7 +3,10 @@ package dev.mmatokovic.pantrio.infra.logging;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import jakarta.servlet.ServletException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -14,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class HttpLoggingFilterShould {
 
@@ -31,12 +35,12 @@ class HttpLoggingFilterShould {
         var appender = new ListAppender<ILoggingEvent>();
         appender.start();
         logger.addAppender(appender);
-        MDC.put("request.id", "parent-42");
+        MDC.put(HttpLoggingFilter.MDC_REQUEST_ID, "parent-42");
         try {
             filter.doFilter(request, response, (actualRequest, actualResponse) -> {
                 assertThat(actualRequest).isSameAs(request);
                 assertThat(actualResponse).isSameAs(response);
-                assertThat(MDC.get("request.id")).isEqualTo("request-42");
+                assertThat(MDC.get(HttpLoggingFilter.MDC_REQUEST_ID)).isEqualTo("request-42");
                 actualRequest.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/api/v1/items/{id}");
                 response.setStatus(400);
                 actualResponse.getWriter().write("private-response-body");
@@ -44,18 +48,53 @@ class HttpLoggingFilterShould {
 
             assertThat(response.getHeader("X-Request-Id")).isEqualTo("request-42");
             assertThat(response.getContentAsString()).isEqualTo("private-response-body");
-            assertThat(MDC.get("request.id")).isEqualTo("parent-42");
+            assertThat(MDC.get(HttpLoggingFilter.MDC_REQUEST_ID)).isEqualTo("parent-42");
             assertThat(appender.list).singleElement().satisfies(event -> {
-                assertThat(event.getFormattedMessage()).isEqualTo("HTTP POST request completed");
+                assertThat(event.getFormattedMessage()).isEqualTo("HTTP request completed");
                 assertThat(event.getKeyValuePairs()).extracting(pair -> pair.key)
-                    .containsExactly("http.route", "http.status_code", "event.duration");
+                    .containsExactly("http.request.method", "http.route", "http.response.status_code", "event.duration");
                 assertThat(event.getKeyValuePairs()).extracting(pair -> pair.value)
-                    .startsWith("/api/v1/items/{id}", 400);
+                    .startsWith("POST", "/api/v1/items/{id}", 400);
             });
         } finally {
-            MDC.remove("request.id");
+            MDC.remove(HttpLoggingFilter.MDC_REQUEST_ID);
             logger.detachAppender(appender);
             appender.stop();
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "/warehouse/actuator, true",
+        "/warehouse/actuator/health, true",
+        "/warehouse/swagger-ui/index.html, true",
+        "/warehouse/v3/api-docs/swagger-config, true",
+        "/warehouse/api/v1/items/actuator, false",
+        "/warehouse/swagger-ui-extra, false",
+        "/warehouse/v3/api-docs-extra, false"
+    })
+    void shouldNotFilter_matchOnlyContextRelativeRoutePrefixes(String uri, boolean excluded) {
+        var request = new MockHttpServletRequest("GET", uri);
+        request.setContextPath("/warehouse");
+        var filter = new HttpLoggingFilter(new HttpLoggingProperties(List.of("actuator", "/swagger-ui/", "v3/api-docs")));
+
+        assertThat(filter.shouldNotFilter(request)).isEqualTo(excluded);
+    }
+
+    @Test
+    void doFilter_replaceInvalidIdAndCleanMdcEvenWhenRequestFails() {
+        var request = new MockHttpServletRequest("GET", "/api/v1/items/private-path");
+        request.addHeader(HttpLoggingFilter.REQUEST_ID_HEADER, "unsafe request id");
+        var response = new MockHttpServletResponse();
+        var filter = new HttpLoggingFilter(new HttpLoggingProperties(List.of()));
+
+        assertThatThrownBy(() -> filter.doFilter(request, response, (actualRequest, actualResponse) -> {
+            assertThat(response.getHeader(HttpLoggingFilter.REQUEST_ID_HEADER))
+                .matches("[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}");
+            assertThat(MDC.get(HttpLoggingFilter.MDC_REQUEST_ID)).isEqualTo(response.getHeader(HttpLoggingFilter.REQUEST_ID_HEADER));
+            throw new ServletException("private exception message");
+        })).isInstanceOf(ServletException.class);
+
+        assertThat(MDC.get(HttpLoggingFilter.MDC_REQUEST_ID)).isNull();
     }
 }

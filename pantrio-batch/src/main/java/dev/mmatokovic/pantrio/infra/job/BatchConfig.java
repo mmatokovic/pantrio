@@ -130,15 +130,15 @@ public class BatchConfig {
 
         try {
             var product = productRepository.getProductByBarcode(item.getBarcode());
-            item.enrich(product.productName(), product.imageUrl(), toUnit(product.unit(), item.getBarcode()), now);
+            item.enrich(product.productName(), product.imageUrl(), toUnit(product.unit(), item.getId()), now);
         } catch (NoSuchElementFoundException e) {
-            log.atInfo().addKeyValue("item_id", item.getId()).addKeyValue("barcode", item.getBarcode()).log("Product not found, item will not be enriched");
+            log.atInfo().addKeyValue("item_id", item.getId()).log("Product not found, item will not be enriched");
             item.markEnrichmentAttempted(now);
         }
         return item;
     }
 
-    private static @Nullable UnitEnum toUnit(@Nullable String productUnit, String barcode) {
+    private static @Nullable UnitEnum toUnit(@Nullable String productUnit, Long itemId) {
         if (productUnit == null) {
             return null;
         }
@@ -146,7 +146,7 @@ public class BatchConfig {
             .filter(unit -> unit.getValue().equalsIgnoreCase(productUnit))
             .findFirst()
             .orElseGet(() -> {
-                log.atWarn().addKeyValue("unit", productUnit).addKeyValue("barcode", barcode).log("Unknown unit, skipping unit enrichment");
+                log.atWarn().addKeyValue("item_id", itemId).log("Unknown unit, skipping unit enrichment");
                 return null;
             });
     }

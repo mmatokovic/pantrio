@@ -122,11 +122,7 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
                                                           @NonNull HttpHeaders headers,
                                                           @NonNull HttpStatusCode status,
                                                           @NonNull WebRequest request) {
-        (status.is5xxServerError() ? log.atError() : log.atDebug())
-            .setCause(ex)
-            .addKeyValue("status_code", status.value())
-            .addKeyValue("error.type", ex.getClass().getName())
-            .log("Request failed: {}", request.getDescription(false));
+        logFailure(ex, status);
 
         Object response = switch (body) {
             case ErrorResponse errorResponse -> errorResponse;
@@ -135,6 +131,21 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
             case null, default -> new ErrorResponse(status.value(), fallbackMessage(ex), null);
         };
         return super.handleExceptionInternal(ex, response, headers, status, request);
+    }
+
+    private static void logFailure(Exception ex, HttpStatusCode status) {
+        var event = (status.is5xxServerError() ? log.atError() : log.atDebug())
+            .addKeyValue("http.response.status_code", status.value())
+            .addKeyValue("error.type", ex.getClass().getName());
+        if (status.is5xxServerError() && !(ex instanceof ProductLookupException)) {
+            var frames = ex.getStackTrace();
+            if (frames.length > 0) {
+                var origin = frames[0];
+                event.addKeyValue("log.origin.function", origin.getClassName() + "." + origin.getMethodName())
+                    .addKeyValue("log.origin.file.line", origin.getLineNumber());
+            }
+        }
+        event.log("Request failed");
     }
 
     private @Nullable ResponseEntity<Object> respond(Exception ex, HttpStatus status, String message, WebRequest request) {
