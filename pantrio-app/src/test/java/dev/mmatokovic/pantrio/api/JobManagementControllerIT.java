@@ -19,6 +19,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.resilience.InvocationRejectedException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import javax.sql.DataSource;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.HashMap;
@@ -41,6 +42,9 @@ class JobManagementControllerIT extends BaseIntegrationTest {
 
     @Autowired
     private Scheduler scheduler;
+
+    @Autowired
+    private DataSource dataSource;
 
     private static Map<String, Object> mapWithNulls(BigDecimal id, String name) {
         var row = new HashMap<String, Object>();
@@ -181,6 +185,44 @@ class JobManagementControllerIT extends BaseIntegrationTest {
             .containsExactly(1L);
         assertThat(jdbcTemplate.queryForList("SELECT name FROM items WHERE enriched_at IS NULL", String.class)).containsExactly("Jam");
         assertThat(jdbcTemplate.queryForList("SELECT name FROM items WHERE enriched_at IS NOT NULL", String.class)).containsExactly("Pasta");
+    }
+
+    @Test
+    void executeJob_returns409WithoutCreatingExecution_whenAnotherSessionHoldsAdmission() throws Exception {
+        var previousExecutionCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM batch_job_execution", Long.class);
+        try (var otherReplica = dataSource.getConnection();
+             var statement = otherReplica.prepareStatement("SELECT job_name FROM pantrio_job_admission WHERE job_name = ? FOR UPDATE")) {
+            otherReplica.setAutoCommit(false);
+            statement.setString(1, JOB_NAME);
+            try (var row = statement.executeQuery()) {
+                assertThat(row.next()).isTrue();
+            }
+
+            try {
+                ErrorResponse response = RestAssured.given()
+                    .auth().basic(USER_NAME, USER_PWD)
+                    .when()
+                    .post("/api/v1/pull/job")
+                    .then()
+                    .statusCode(HttpStatus.CONFLICT.value())
+                    .extract().as(ErrorResponse.class);
+
+                assertThat(response).isEqualTo(new ErrorResponse(409, "Job itemEnrichmentJob is already running", null));
+                assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM batch_job_execution", Long.class)).isEqualTo(previousExecutionCount);
+            } finally {
+                otherReplica.rollback();
+            }
+        }
+
+        RestAssured.given()
+            .auth().basic(USER_NAME, USER_PWD)
+            .when()
+            .post("/api/v1/pull/job")
+            .then()
+            .statusCode(HttpStatus.ACCEPTED.value());
+
+        await().atMost(Duration.ofSeconds(30)).until(() -> jobRepository.findRunningJobExecutions(JOB_NAME).isEmpty());
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM batch_job_execution", Long.class)).isEqualTo(previousExecutionCount + 1);
     }
 
     @Test
