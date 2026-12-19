@@ -122,7 +122,7 @@ class OpenFoodFactsAdapterIT extends BaseIntegrationTest {
         assertThatExceptionOfType(ProductLookupException.class)
             .isThrownBy(() -> openFoodFactsAdapter.getProductByBarcode("737628064502"))
             .satisfies(ex -> assertThat(ex.reason()).isEqualTo(ReasonEnum.PROVIDER_FAILURE));
-        // Apache's HTTP client retries a 429 once before each application retry.
+        // Two Spring retries give three invocations; Apache sends two wire requests per invocation for this 429 fixture.
         verify(expectedRequests, getRequestedFor(urlPathEqualTo("/api/v2/product/737628064502")));
     }
 
