@@ -1,5 +1,6 @@
 package dev.mmatokovic.pantrio;
 
+import dev.mmatokovic.pantrio.infra.jdbc.SchemaMigration;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
