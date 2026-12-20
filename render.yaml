@@ -56,6 +56,10 @@ services:
         value: 'false'
       - key: SPRINGDOC_SWAGGER_UI_ENABLED
         value: 'false'
+      - key: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+        value: 'true'
+      - key: MANAGEMENT_ENDPOINT_HEALTH_GROUP_READINESS_INCLUDE
+        value: readinessState,db
       - key: MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE
         value: health
       - key: MANAGEMENT_TRACING_ENABLED
