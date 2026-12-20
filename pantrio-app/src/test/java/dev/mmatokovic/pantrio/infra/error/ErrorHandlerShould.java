@@ -1,16 +1,13 @@
 package dev.mmatokovic.pantrio.infra.error;
 
-import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
 import dev.mmatokovic.pantrio.domain.exception.ConflictException;
 import dev.mmatokovic.pantrio.domain.exception.NoSuchElementFoundException;
 import dev.mmatokovic.pantrio.domain.product.ProductLookupException;
 import dev.mmatokovic.pantrio.domain.product.ProductLookupException.ReasonEnum;
+import dev.mmatokovic.pantrio.infra.logging.HttpFailureDetails;
 import jakarta.persistence.EntityNotFoundException;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
-import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
@@ -176,27 +173,14 @@ class ErrorHandlerShould {
     void handleGlobalException_return500WithoutLoggingRequestOrOriginalException() {
         var errorHandler = new ErrorHandler();
         var request = new MockHttpServletRequest("GET", "/private-path-marker");
-        var logger = (Logger) LoggerFactory.getLogger(ErrorHandler.class);
-        var appender = new ListAppender<ILoggingEvent>();
-        appender.start();
-        logger.addAppender(appender);
-        try {
-            var response = errorHandler.handleGlobalException(new IllegalStateException("secret detail"), new ServletWebRequest(request));
+        var response = errorHandler.handleGlobalException(new IllegalStateException("secret detail"), new ServletWebRequest(request));
 
-            assertThat(response).isEqualTo(ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new ErrorResponse(500, "Something went wrong", null)));
-            assertThat(appender.list).singleElement().satisfies(event -> {
-                assertThat(event.getFormattedMessage()).isEqualTo("Request failed");
-                assertThat(event.getThrowableProxy()).isNull();
-                assertThat(event.getKeyValuePairs()).extracting(pair -> pair.key)
-                    .containsExactly("http.response.status_code", "error.type", "error.origin.function", "error.origin.line");
-                assertThat(event.getKeyValuePairs()).extracting(pair -> pair.value)
-                    .doesNotContain("secret detail", "/private-path-marker");
-            });
-        } finally {
-            logger.detachAppender(appender);
-            appender.stop();
-        }
+        assertThat(response).isEqualTo(ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+            .body(new ErrorResponse(500, "Something went wrong", null)));
+        var diagnostics = (HttpFailureDetails) request.getAttribute(HttpFailureDetails.ATTRIBUTE);
+        assertThat(diagnostics.type()).isEqualTo(IllegalStateException.class.getName());
+        assertThat(diagnostics.origin()).isNotNull();
+        assertThat(diagnostics.toString()).doesNotContain("secret detail", "/private-path-marker");
     }
 
     @Test

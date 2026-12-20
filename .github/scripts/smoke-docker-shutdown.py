@@ -70,6 +70,25 @@ EXIT
         raise RuntimeError(f"SIGTERM did not leave enrichment and batch completion committed:\n{result}")
 
 
+def verify_batch_events(container):
+    events = [json.loads(line) for line in command(["docker", "logs", container]).splitlines()
+              if line.startswith("{") and line.endswith("}")]
+    submissions = [event for event in events
+                   if event.get("event", {}).get("action") == "batch.enrichment.submitted"]
+    summaries = [event for event in events
+                 if event.get("event", {}).get("action") == "batch.enrichment.step"]
+    if len(submissions) != 1 or len(summaries) != 1:
+        raise RuntimeError("Expected one structured job submission and one step summary")
+    summary = summaries[0]
+    execution = submissions[0].get("job_execution_id")
+    if type(execution) is not int or summary.get("job_execution_id") != execution:
+        raise RuntimeError("Submission and step summary do not identify the same execution")
+    if summary.get("batch") != {
+        "status": "COMPLETED", "read_count": 1, "write_count": 1, "filter_count": 0, "skip_count": 0,
+    }:
+        raise RuntimeError("Structured step counts did not match persisted enrichment")
+
+
 def smoke():
     lookup_started, release_lookup, duplicate_lookup = Event(), Event(), Event()
     lookup_lock = Lock()
@@ -126,6 +145,7 @@ def smoke():
             if duplicate_lookup.is_set():
                 raise RuntimeError("The held product lookup was unexpectedly retried")
             verify_oracle(item_id)
+            verify_batch_events(container)
             print("SIGTERM drained the in-flight enrichment and committed the item and completed job.")
         finally:
             release_lookup.set()

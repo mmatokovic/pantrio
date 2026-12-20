@@ -11,9 +11,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.batch.core.configuration.annotation.StepScope;
+import org.springframework.batch.core.ExitStatus;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.builder.JobBuilder;
 import org.springframework.batch.core.listener.SkipListener;
+import org.springframework.batch.core.listener.StepExecutionListener;
+import org.springframework.batch.core.step.StepExecution;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.Step;
 import org.springframework.batch.core.step.builder.StepBuilder;
@@ -110,6 +113,21 @@ public class BatchConfig {
                     if (failure instanceof ProductLookupException ex && ex.reason() == ReasonEnum.CAPACITY) {
                         log.atWarn().addKeyValue("item_id", itemId).log("OpenFoodFacts lookup deferred after concurrency limit");
                     }
+                }
+            })
+            .listener(new StepExecutionListener() {
+                @Override
+                public @Nullable ExitStatus afterStep(StepExecution step) {
+                    var event = step.getStatus().isUnsuccessful() ? log.atWarn() : log.atInfo();
+                    event.addKeyValue("event.action", "batch.enrichment.step")
+                        .addKeyValue("job_execution_id", step.getJobExecution().getId())
+                        .addKeyValue("batch.status", step.getStatus().name())
+                        .addKeyValue("batch.read_count", step.getReadCount())
+                        .addKeyValue("batch.write_count", step.getWriteCount())
+                        .addKeyValue("batch.filter_count", step.getFilterCount())
+                        .addKeyValue("batch.skip_count", step.getSkipCount())
+                        .log("Item enrichment step finished");
+                    return null;
                 }
             })
             .build();

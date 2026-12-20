@@ -21,11 +21,13 @@ public final class RestClientRequestLogger implements ClientHttpRequestIntercept
             var response = execution.execute(request, body);
             try {
                 var status = response.getStatusCode();
-                var event = HttpLoggingUtils.withTraceContext(HttpLoggingUtils.eventForStatus(log, status.value()));
+                var event = HttpLoggingUtils.eventForStatus(log, status.value());
                 event
+                    .addKeyValue("event.action", "http.client.request")
                     .addKeyValue("http.request.method", request.getMethod().name())
                     .addKeyValue("server.address", request.getURI().getHost())
                     .addKeyValue("http.response.status_code", status.value())
+                    .addKeyValue("event.outcome", status.isError() ? "failure" : "success")
                     .addKeyValue("event.duration", System.nanoTime() - startNanos)
                     .log("HTTP outbound response headers received");
                 return response;
@@ -34,7 +36,9 @@ public final class RestClientRequestLogger implements ClientHttpRequestIntercept
                 throw e;
             }
         } catch (IOException | RuntimeException e) {
-            HttpLoggingUtils.withTraceContext(log.atWarn())
+            log.atWarn()
+                .addKeyValue("event.outcome", "failure")
+                .addKeyValue("event.action", "http.client.request")
                 .addKeyValue("http.request.method", request.getMethod().name())
                 .addKeyValue("server.address", request.getURI().getHost())
                 .addKeyValue("event.duration", System.nanoTime() - startNanos)

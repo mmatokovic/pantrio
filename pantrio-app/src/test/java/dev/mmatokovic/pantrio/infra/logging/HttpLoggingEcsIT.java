@@ -76,9 +76,16 @@ class HttpLoggingEcsIT extends BaseIntegrationTest {
                 assertThat(event.at("/http/response/status_code").asInt()).isEqualTo(502);
                 assertThat(event.at("/event/duration").isIntegralNumber()).isTrue();
                 assertThat(event.at("/event/duration").asLong()).isPositive();
+                assertThat(event.at("/event/action").asString()).isEqualTo("http.server.request");
+                assertThat(event.at("/error/type").asString()).endsWith(".ProductLookupException");
+                assertThat(event.at("/error/code").asString()).isEqualTo("PROVIDER_FAILURE");
+                assertThat(event.at("/error/stack_trace").isMissingNode()).isTrue();
+                assertThat(event.path("traceId").isMissingNode()).isTrue();
             });
         assertThat(events)
-            .anySatisfy(event -> {
+            .filteredOn(event -> "http.client.request".equals(event.at("/event/action").asString()))
+            .hasSize(3)
+            .allSatisfy(event -> {
                 assertThat(event.path("message").asString()).isEqualTo("HTTP outbound response headers received");
                 assertThat(event.at("/http/request/method").asString()).isEqualTo("GET");
                 assertThat(event.at("/http/response/status_code").asInt()).isEqualTo(429);
@@ -86,17 +93,23 @@ class HttpLoggingEcsIT extends BaseIntegrationTest {
                 assertThat(event.at("/span/id").asString()).matches("[0-9a-f]{16}").isNotEqualTo(serverSpanId);
                 assertThat(event.at("/event/duration").isIntegralNumber()).isTrue();
             });
-        assertThat(events)
-            .anySatisfy(event -> {
-                assertThat(event.path("message").asString()).isEqualTo("Request failed");
-                assertThat(event.at("/error/type").asString()).endsWith(".ProductLookupException");
-                assertThat(event.at("/error/code").asString()).isEqualTo("PROVIDER_FAILURE");
-                assertThat(event.at("/log/level").asString()).isEqualTo("ERROR");
-                assertThat(event.at("/error/stack_trace").isMissingNode()).isTrue();
-            });
+        assertThat(events).hasSize(4); // One inbound completion and three configured upstream attempts.
         assertThat(stdout).doesNotContain(
             "private-upstream-body-marker", "private-query-marker", "private-header-marker", "dXNlcjp1c2VycHdk",
             "/api/v1/products/737628064502", "/api/v2/product/737628064502");
+    }
+
+    @Test
+    void console_omitDiagnosticsByDefault(CapturedOutput output) {
+        var requestId = "ecs-default-diagnostics";
+        RestAssured.given().auth().preemptive().basic(USER_NAME, USER_PWD)
+            .header("X-Request-Id", requestId)
+            .queryParam("size", 3)
+            .when().get("/api/v1/items").then().statusCode(200);
+
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(
+            requestEvents(output.getOut(), JsonMapper.shared(), requestId)).singleElement().satisfies(event ->
+                assertThat(event.at("/pantrio/diagnostics").isMissingNode()).isTrue()));
     }
 
     private static List<JsonNode> requestEvents(String stdout, JsonMapper mapper, String requestId) {
