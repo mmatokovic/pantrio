@@ -46,7 +46,7 @@ class HttpLoggingLocalIT {
         var java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
         var classpath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
         // Spring Boot's logging system is JVM-global, so test the local profile in a fresh process.
-        var process = new ProcessBuilder(java, "-cp", classpath, LocalLoggingProbe.class.getName(), mode)
+        var process = new ProcessBuilder(java, "-Dspring.devtools.restart.enabled=false", "-cp", classpath, LocalLoggingProbe.class.getName(), mode)
             .redirectErrorStream(true)
             .redirectOutput(stdout.toFile())
             .start();
@@ -72,10 +72,11 @@ class HttpLoggingLocalIT {
         public static void main(String[] args) throws Exception {
             var application = new SpringApplication(LocalLoggingProbe.class);
             application.setWebApplicationType(WebApplicationType.NONE);
+            var options = new java.util.ArrayList<>(List.of("--management.tracing.enabled=false", "--management.otlp.metrics.export.enabled=false"));
             if ("local".equals(args[0])) {
-                application.setAdditionalProfiles("local");
+                options.add("--spring.profiles.active=local");
             }
-            try (var context = application.run("--management.tracing.enabled=false", "--management.otlp.metrics.export.enabled=false")) {
+            try (var context = application.run(options.toArray(String[]::new))) {
                 var request = new MockHttpServletRequest("GET", "/api/v1/items");
                 request.addHeader(HttpLoggingFilter.REQUEST_ID_HEADER, "local-console-request");
                 request.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/api/{version}/items");

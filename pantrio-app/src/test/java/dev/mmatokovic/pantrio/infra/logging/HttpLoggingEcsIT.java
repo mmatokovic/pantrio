@@ -84,7 +84,8 @@ class HttpLoggingEcsIT extends BaseIntegrationTest {
             });
         assertThat(events)
             .filteredOn(event -> "http.client.request".equals(event.at("/event/action").asString()))
-            .singleElement().satisfies(event -> {
+            .hasSize(3)
+            .allSatisfy(event -> {
                 assertThat(event.path("message").asString()).isEqualTo("HTTP outbound response headers received");
                 assertThat(event.at("/http/request/method").asString()).isEqualTo("GET");
                 assertThat(event.at("/http/response/status_code").asInt()).isEqualTo(429);
@@ -92,7 +93,7 @@ class HttpLoggingEcsIT extends BaseIntegrationTest {
                 assertThat(event.at("/span/id").asString()).matches("[0-9a-f]{16}").isNotEqualTo(serverSpanId);
                 assertThat(event.at("/event/duration").isIntegralNumber()).isTrue();
             });
-        assertThat(events).hasSize(2);
+        assertThat(events).hasSize(4); // One inbound completion and three configured upstream attempts.
         assertThat(stdout).doesNotContain(
             "private-upstream-body-marker", "private-query-marker", "private-header-marker", "dXNlcjp1c2VycHdk",
             "/api/v1/products/737628064502", "/api/v2/product/737628064502");
