@@ -49,7 +49,7 @@ class MobileSupabaseAuthConfig {
                                   @Value("${pantrio.mobile.supabase.jwk-set-uri}") String jwkSetUri,
                                   @Value("${pantrio.mobile.supabase.allowed-subjects}") String allowedSubjects) throws MalformedURLException {
         var issuerUri = MobileTokenSecurity.requireHttps(issuer, "Supabase issuer");
-        if (!AUTH_PATH.equals(issuerUri.getRawPath()) || !jwkSetUri.equals(issuer + JWKS_SUFFIX)) {
+        if (!AUTH_PATH.equals(issuerUri.getRawPath()) || !(issuer + JWKS_SUFFIX).equals(jwkSetUri)) {
             throw new IllegalArgumentException("Use the Supabase /auth/v1 issuer and its exact JWKS endpoint");
         }
         return MobileTokenSecurity.decoder(issuer, jwkSetUri, pilotValidator(issuer, allowedSubjects),
