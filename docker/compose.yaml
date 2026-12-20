@@ -63,9 +63,10 @@ services:
       JAVA_OPTS_APPEND: -Dkeycloak.profile.feature.upload_scripts=enabled
     command: start-dev --import-realm
     ports:
-      - '8180:8080'
+      - '127.0.0.1:8180:8080'
     volumes:
       - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json
+      - ./keycloak/mobile-realm.json:/opt/keycloak/data/import/mobile-realm.json:ro
     container_name: pantrio-keycloak
 
   app:
@@ -80,6 +81,9 @@ services:
     restart: unless-stopped
     stop_grace_period: 125s
     environment:
+      - SPRING_PROFILES_INCLUDE=mobile
+      - PANTRIO_ISSUER_URI=http://localhost:8180/realms/mobile
+      - PANTRIO_JWKS_URI=http://keycloak:8080/realms/mobile/protocol/openid-connect/certs
       - PANTRIO_DB_URL=${PANTRIO_DB_URL:-jdbc:oracle:thin:@oracle-db:1521/XEPDB1}
       - PANTRIO_DB_USER=${PANTRIO_DB_USER:-${APP_USER:-PANTRIO}}
       - PANTRIO_DB_PASS=${PANTRIO_DB_PASS:-${APP_USER_PASSWORD:-oraclepwd123}}

@@ -3,6 +3,10 @@ package dev.mmatokovic.pantrio.infra.security;
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -20,6 +24,23 @@ import tools.jackson.databind.json.JsonMapper;
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
 public class SecurityConfig {
+
+    @Bean
+    @Order(1)
+    @Profile("mobile")
+    SecurityFilterChain mobileChain(HttpSecurity http) {
+        return http
+            .securityMatcher(request -> {
+                String header = request.getHeader("Authorization");
+                return header != null && header.regionMatches(true, 0, "Bearer ", 0, 7);
+            })
+            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .authorizeHttpRequests(authz -> authz
+                .requestMatchers(HttpMethod.GET, "/api/v2/products/*").authenticated()
+                .anyRequest().denyAll())
+            .oauth2ResourceServer(resource -> resource.jwt(Customizer.withDefaults()))
+            .build();
+    }
 
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http,
