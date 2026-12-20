@@ -1,5 +1,7 @@
 # Pantrio mobile identity
 
+Keycloak is an opt-in alternative; the Render pilot continues to use [Supabase Auth](supabase-mobile-pilot.md). Activate only one of `production-oidc` and `production-supabase-auth`. If both are active, startup fails before creating a decoder or serving traffic.
+
 The `production-oidc` Spring profile enables a narrow mobile API. Only authenticated `GET /api/v2/products/{barcode}` is enabled, with scope `pantrio.product.read`. A token must also have the configured issuer and audience and carry a subject and expiry. Storage, stock and other business APIs remain closed, including to Basic authentication. Health and authenticated Prometheus remain handled by the operational chain. Keep management access private. The default profile still runs the legacy Basic inventory API for trusted local use; **do not publish the default profile to the internet**.
 
 Set these via deployment configuration; there are no production OIDC defaults:

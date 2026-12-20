@@ -1,0 +1,72 @@
+services:
+  - type: web
+    name: pantrio-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    autoDeployTrigger: 'off'
+    dockerfilePath: ./Dockerfile.render
+    dockerContext: .
+    healthCheckPath: /actuator/health/readiness
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: supabase,production-supabase-auth
+      - key: PANTRIO_DB_HOST
+        sync: false
+      - key: PANTRIO_DB_USER
+        sync: false
+      - key: PANTRIO_DB_PASS
+        sync: false
+      - key: PANTRIO_DB_CA_CERT
+        value: /etc/secrets/supabase-root.crt
+      - key: PANTRIO_MOBILE_SUPABASE_ISSUER
+        sync: false
+      - key: PANTRIO_MOBILE_SUPABASE_JWK_SET_URI
+        sync: false
+      - key: PANTRIO_MOBILE_SUPABASE_ALLOWED_SUBJECTS
+        sync: false
+      - key: PANTRIO_USER_PASSWORD
+        generateValue: true
+      - key: PANTRIO_PROMETHEUS_PASSWORD
+        generateValue: true
+      - key: PANTRIO_OPENFOODFACTS_HOST
+        value: https://world.openfoodfacts.org/api/v2
+      - key: PORT
+        value: '8080'
+      - key: SERVER_PORT
+        value: '8080'
+      - key: SPRING_LIQUIBASE_ENABLED
+        value: 'false'
+      - key: PANTRIO_BATCH_JOB_ENABLED
+        value: 'false'
+      - key: PANTRIO_DB_POOL_SIZE
+        value: '4'
+      - key: SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE
+        value: '1'
+      - key: SERVER_TOMCAT_THREADS_MAX
+        value: '24'
+      - key: SERVER_TOMCAT_THREADS_MIN_SPARE
+        value: '2'
+      - key: SPRING_QUARTZ_PROPERTIES_ORG_QUARTZ_THREADPOOL_THREADCOUNT
+        value: '2'
+      - key: JAVA_TOOL_OPTIONS
+        value: '-Xms64m -Xmx224m -Xss512k -XX:ActiveProcessorCount=1 -XX:MaxDirectMemorySize=32m'
+      - key: SPRINGDOC_API_DOCS_ENABLED
+        value: 'false'
+      - key: SPRINGDOC_SWAGGER_UI_ENABLED
+        value: 'false'
+      - key: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+        value: 'true'
+      - key: MANAGEMENT_ENDPOINT_HEALTH_GROUP_READINESS_INCLUDE
+        value: readinessState,db
+      - key: MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE
+        value: health
+      - key: MANAGEMENT_TRACING_ENABLED
+        value: 'false'
+      - key: MANAGEMENT_TRACING_EXPORT_ENABLED
+        value: 'false'
+      - key: MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED
+        value: 'false'
+      - key: OTEL_EXPORTER_OTLP_ENDPOINT
+        value: http://127.0.0.1:1

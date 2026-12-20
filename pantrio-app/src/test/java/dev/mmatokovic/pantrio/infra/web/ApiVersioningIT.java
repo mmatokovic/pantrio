@@ -5,9 +5,11 @@ import dev.mmatokovic.pantrio.infra.error.ErrorResponse;
 import io.restassured.RestAssured;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
+import org.springframework.test.context.TestPropertySource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@TestPropertySource(properties = {"springdoc.api-docs.enabled=true", "springdoc.swagger-ui.enabled=true"})
 class ApiVersioningIT extends BaseIntegrationTest {
 
     @Test

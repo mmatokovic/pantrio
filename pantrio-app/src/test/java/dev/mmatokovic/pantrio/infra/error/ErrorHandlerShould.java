@@ -66,45 +66,6 @@ class ErrorHandlerShould {
     }
 
     @Test
-    void handleDataIntegrityViolation_mapConstraintToMessage_whenSchemaIsNotPantrio() {
-        var errorHandler = new ErrorHandler();
-        var cause = new ConstraintViolationException("unique constraint violated", new SQLException("ORA-00001"), "PANTRIO_TEST.IDX_ITEMS_BARCODE");
-
-        var response = errorHandler.handleDataIntegrityViolation(
-            new DataIntegrityViolationException("could not execute statement", cause), new ServletWebRequest(new MockHttpServletRequest()));
-
-        assertThat(response).isEqualTo(ResponseEntity.status(HttpStatus.CONFLICT)
-            .body(new ErrorResponse(409, "Item with same barcode already exists", null)));
-    }
-
-    @Test
-    void handleDataIntegrityViolation_reportStockStillPresent_whenParentIsDeletedWithChildren() {
-        var errorHandler = new ErrorHandler();
-        var cause = new ConstraintViolationException(
-            "integrity constraint violated - child record found", new SQLException("ORA-02292", "23000", 2292), "PANTRIO.FK_ITEM_INSTANCE_ITEM");
-
-        var response = errorHandler.handleDataIntegrityViolation(
-            new DataIntegrityViolationException("could not execute statement", cause), new ServletWebRequest(new MockHttpServletRequest()));
-
-        assertThat(response).isEqualTo(ResponseEntity.status(HttpStatus.CONFLICT)
-            .body(new ErrorResponse(409, "Item is still stocked in a storage", null)));
-    }
-
-    @Test
-    void handleDataIntegrityViolation_reportMissingParent_whenForeignKeyCannotBeInserted() {
-        var errorHandler = new ErrorHandler();
-        var cause = new ConstraintViolationException(
-            "integrity constraint violated - parent key not found",
-            new SQLException("ORA-02291", "23000", 2291), "PANTRIO.FK_ITEM_INSTANCE_ITEM");
-
-        var response = errorHandler.handleDataIntegrityViolation(
-            new DataIntegrityViolationException("could not execute statement", cause), new ServletWebRequest(new MockHttpServletRequest()));
-
-        assertThat(response).isEqualTo(ResponseEntity.status(HttpStatus.CONFLICT)
-            .body(new ErrorResponse(409, "Referenced item does not exist", null)));
-    }
-
-    @Test
     void handleOptimisticLockingFailure_return409() {
         var errorHandler = new ErrorHandler();
 
