@@ -120,7 +120,7 @@ public class BatchConfig {
                 public @Nullable ExitStatus afterStep(StepExecution step) {
                     var event = step.getStatus().isUnsuccessful() ? log.atWarn() : log.atInfo();
                     event.addKeyValue("event.action", "batch.enrichment.step")
-                        .addKeyValue("job_execution_id", step.getJobExecutionId())
+                        .addKeyValue("job_execution_id", step.getJobExecution().getId())
                         .addKeyValue("batch.status", step.getStatus().name())
                         .addKeyValue("batch.read_count", step.getReadCount())
                         .addKeyValue("batch.write_count", step.getWriteCount())
