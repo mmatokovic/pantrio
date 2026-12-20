@@ -17,6 +17,11 @@ import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyP
 class ArchitectureRule {
 
     @ArchTest
+    public static final ArchRule noDirectOpenTelemetryDependencies = ArchRuleDefinition.noClasses()
+        .should().dependOnClassesThat().resideInAPackage("io.opentelemetry..")
+        .because("tracing and export are wired by Spring Boot, not application code");
+
+    @ArchTest
     public static final ArchRule domainLayerRule = ArchRuleDefinition.noClasses()
         .that().resideInAPackage("dev.mmatokovic.pantrio.domain..")
         .should().dependOnClassesThat()

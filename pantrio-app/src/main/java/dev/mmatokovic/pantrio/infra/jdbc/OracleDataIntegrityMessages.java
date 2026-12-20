@@ -1,4 +1,4 @@
-package dev.mmatokovic.pantrio.infra.error;
+package dev.mmatokovic.pantrio.infra.jdbc;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
@@ -8,7 +8,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import java.util.Locale;
 import java.util.Map;
 
-final class OracleDataIntegrityMessages {
+public final class OracleDataIntegrityMessages {
 
     private static final int ORA_CHILD_RECORD_FOUND = 2292;
 
@@ -28,7 +28,7 @@ final class OracleDataIntegrityMessages {
     private OracleDataIntegrityMessages() {
     }
 
-    static String describe(DataIntegrityViolationException failure) {
+    public static String describe(DataIntegrityViolationException failure) {
         if (!(failure.getCause() instanceof ConstraintViolationException violation)) {
             return "Data integrity violation";
         }

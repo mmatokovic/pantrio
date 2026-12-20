@@ -5,9 +5,10 @@ import dev.mmatokovic.pantrio.domain.exception.ConflictException;
 import dev.mmatokovic.pantrio.domain.exception.InvalidRequestException;
 import dev.mmatokovic.pantrio.domain.exception.NoSuchElementFoundException;
 import dev.mmatokovic.pantrio.domain.product.ProductLookupException;
-import dev.mmatokovic.pantrio.infra.logging.HttpLoggingUtils;
+import dev.mmatokovic.pantrio.infra.jdbc.OracleDataIntegrityMessages;
+import dev.mmatokovic.pantrio.infra.jdbc.PostgresDataIntegrityMessages;
+import dev.mmatokovic.pantrio.infra.logging.HttpFailureDetails;
 import jakarta.persistence.EntityNotFoundException;
-import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -24,13 +25,13 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import java.util.List;
 import java.util.Objects;
 
-@Slf4j
 @RestControllerAdvice
 public class ErrorHandler extends ResponseEntityExceptionHandler {
 
@@ -41,7 +42,9 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     @Nullable ResponseEntity<Object> handleDataIntegrityViolation(DataIntegrityViolationException ex, WebRequest request) {
-        return respond(ex, HttpStatus.CONFLICT, OracleDataIntegrityMessages.describe(ex), request);
+        var deleting = request instanceof ServletWebRequest servlet && "DELETE".equals(servlet.getRequest().getMethod());
+        var postgres = PostgresDataIntegrityMessages.describe(ex, deleting);
+        return respond(ex, HttpStatus.CONFLICT, postgres != null ? postgres : OracleDataIntegrityMessages.describe(ex), request);
     }
 
     @ExceptionHandler(OptimisticLockingFailureException.class)
@@ -123,7 +126,10 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
                                                           @NonNull HttpHeaders headers,
                                                           @NonNull HttpStatusCode status,
                                                           @NonNull WebRequest request) {
-        logFailure(ex, status);
+        if (status.is5xxServerError()) {
+            var code = ex instanceof ProductLookupException failure ? failure.reason().name() : null;
+            request.setAttribute(HttpFailureDetails.ATTRIBUTE, HttpFailureDetails.from(ex, code), WebRequest.SCOPE_REQUEST);
+        }
 
         Object response = switch (body) {
             case ErrorResponse errorResponse -> errorResponse;
@@ -132,23 +138,6 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
             case null, default -> new ErrorResponse(status.value(), fallbackMessage(ex), null);
         };
         return super.handleExceptionInternal(ex, response, headers, status, request);
-    }
-
-    private static void logFailure(Exception ex, HttpStatusCode status) {
-        var event = HttpLoggingUtils.withTraceContext(status.is5xxServerError() ? log.atError() : log.atDebug())
-            .addKeyValue("http.response.status_code", status.value())
-            .addKeyValue("error.type", ex.getClass().getName());
-        if (ex instanceof ProductLookupException lookupFailure) {
-            event = event.addKeyValue("error.code", lookupFailure.reason().name());
-        } else if (status.is5xxServerError()) {
-            var frames = ex.getStackTrace();
-            if (frames.length > 0) {
-                var origin = frames[0];
-                event = event.addKeyValue("error.origin.function", origin.getClassName() + "." + origin.getMethodName())
-                    .addKeyValue("error.origin.line", origin.getLineNumber());
-            }
-        }
-        event.log("Request failed");
     }
 
     private @Nullable ResponseEntity<Object> respond(Exception ex, HttpStatus status, String message, WebRequest request) {

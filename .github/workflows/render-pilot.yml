@@ -1,0 +1,88 @@
+name: Render pilot
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'Dockerfile.render*'
+      - 'render.yaml'
+      - 'docker/render/**'
+      - '.github/workflows/render-pilot.yml'
+      - 'pom.xml'
+      - 'mvnw'
+      - '.mvn/**'
+      - 'pantrio-*/**'
+  push:
+    branches: [main]
+    paths:
+      - 'Dockerfile.render*'
+      - 'render.yaml'
+      - 'docker/render/**'
+      - '.github/workflows/render-pilot.yml'
+      - 'pom.xml'
+      - 'mvnw'
+      - '.mvn/**'
+      - 'pantrio-*/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-pilot-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  source-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate Free pilot declaration
+        run: |
+          ruby -ryaml <<'RUBY'
+          root = YAML.safe_load_file('render.yaml')
+          services = root.fetch('services')
+          abort 'Expected one service, no other resources' unless root.keys == ['services'] && services.size == 1
+          service = services.first
+          expected = {
+            'type' => 'web', 'plan' => 'free', 'runtime' => 'docker', 'region' => 'frankfurt',
+            'branch' => 'main', 'autoDeployTrigger' => 'off',
+            'dockerfilePath' => './Dockerfile.render', 'healthCheckPath' => '/actuator/health/readiness'
+          }
+          expected.each { |key, value| abort "Unexpected #{key}" unless service[key] == value }
+          abort 'Free pilot must not declare pre-deploy or a disk' if service.key?('preDeployCommand') || service.key?('disk')
+          env = service.fetch('envVars').to_h { |entry| [entry.fetch('key'), entry] }
+          abort 'Readiness must include the process and database' unless env['MANAGEMENT_ENDPOINT_HEALTH_GROUP_READINESS_INCLUDE']['value'] == 'readinessState,db'
+          abort 'Legacy Keycloak configuration is not allowed in this pilot' if env.keys.any? { |key| key.start_with?('PANTRIO_MOBILE_OIDC_') }
+          abort 'Wrong profile' unless env['SPRING_PROFILES_ACTIVE']['value'] == 'supabase,production-supabase-auth'
+          %w[PANTRIO_BATCH_JOB_ENABLED SPRING_LIQUIBASE_ENABLED].each do |key|
+            abort "Expected #{key} to be off" unless env[key]['value'] == 'false'
+          end
+          %w[PANTRIO_DB_HOST PANTRIO_DB_USER PANTRIO_DB_PASS PANTRIO_MOBILE_SUPABASE_ISSUER PANTRIO_MOBILE_SUPABASE_JWK_SET_URI PANTRIO_MOBILE_SUPABASE_ALLOWED_SUBJECTS].each do |key|
+            abort "Expected placeholder for #{key}" unless env[key]['sync'] == false && !env[key].key?('value')
+          end
+          RUBY
+      - name: Build exact Render source Dockerfile
+        run: docker build --file Dockerfile.render --tag pantrio:render-pilot .
+      - name: Verify packaged artifact and fail-closed launcher
+        run: |
+          docker run --rm --entrypoint /bin/sh pantrio:render-pilot -ec 'test -s /app/app.jar && test "$(id -u)" -ne 0'
+          set +e
+          output="$(timeout 15 docker run --rm pantrio:render-pilot 2>&1)"
+          status=$?
+          set -e
+          test "$status" -eq 78
+          grep -Fq 'SPRING_PROFILES_ACTIVE must be supabase,production-supabase-auth' <<<"$output"
+          if docker run --rm --entrypoint /bin/sh pantrio:render-pilot -c 'test -f /app/production-profiles-present'; then
+            expected='PANTRIO_DB_HOST must be a Supabase direct or session pooler hostname'
+          else
+            expected='This artifact does not contain both PostgreSQL/Supabase and production Supabase Auth support'
+          fi
+          set +e
+          output="$(timeout 15 docker run --rm --env SPRING_PROFILES_ACTIVE=supabase,production-supabase-auth pantrio:render-pilot 2>&1)"
+          status=$?
+          set -e
+          test "$status" -eq 78
+          grep -Fq "$expected" <<<"$output"

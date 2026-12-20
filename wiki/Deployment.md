@@ -13,7 +13,7 @@ Run `./mvnw clean verify` for the default build. Locally, `./mvnw -Drevision=1.2
 a version override without publishing or deploying anything. The release handoff in GitHub is manual on
 `main`; tags and other branches are not release inputs or deployment triggers.
 
-CI packages, scans and smoke-tests one exact image against Oracle. It labels the image with the packaged
+CI packages and scans one exact image, then smoke-tests it against Oracle and PostgreSQL. It labels the image with the packaged
 application version and source commit. It does not publish to a registry or deploy.
 An authorized release pipeline should publish the successfully tested artifact once and record the full
 `registry/repository@sha256:…` reference, source commit, and deployment configuration revision. Promote
@@ -54,6 +54,8 @@ docker buildx imagetools inspect "$release_tag"
 Record the registry digest, not `image-id.txt`: the latter identifies the locally loaded image and
 is not the registry manifest digest. Do not start a publish after failed verification.
 
+See [PostgreSQL and Supabase deployment](PostgreSQL.md) to choose PostgreSQL instead of the default Oracle profile.
+
 ## One-off migrations
 
 Run one migration job with the candidate image and the target database configuration before starting the
@@ -71,7 +73,7 @@ docker run --rm --env-file "$PANTRIO_ENV" --network "$PANTRIO_NETWORK" "$PANTRIO
 Require a zero exit status before enabling traffic. For ordinary deployed replicas use the same image and
 set `SPRING_LIQUIBASE_ENABLED=false`; local and test startup still migrate by default. A schema upgrade
 which is not compatible with running writers needs a maintenance window. For the pooled Oracle sequence
-upgrade, follow the [sequence runbook](https://github.com/mmatokovic/pantrio/wiki/Oracle-Sequence-Upgrade).
+upgrade, follow the [sequence runbook](Oracle-Sequence-Upgrade.md).
 
 ## Health, shutdown and logs
 

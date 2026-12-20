@@ -96,7 +96,12 @@ public class EnrichmentJobLauncher {
             if (execution.getStatus() == BatchStatus.FAILED && execution.getStartTime() == null) {
                 throw new JobManagementException("Job " + jobName + " failed before the batch worker started");
             }
-            log.atInfo().addKeyValue("job", jobName).addKeyValue("run_id", runId).log("Job started");
+            log.atInfo()
+                .addKeyValue("event.action", "batch.enrichment.submitted")
+                .addKeyValue("job", jobName)
+                .addKeyValue("run_id", runId)
+                .addKeyValue("job_execution_id", execution.getId())
+                .log("Job submitted");
         } catch (JobExecutionAlreadyRunningException e) {
             throw new ConflictException("Job " + jobName + " is already running");
         } catch (JobExecutionException e) {

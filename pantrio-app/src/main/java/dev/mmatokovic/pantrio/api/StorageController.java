@@ -7,6 +7,7 @@ import dev.mmatokovic.pantrio.domain.storage.StorageItemResponse;
 import dev.mmatokovic.pantrio.domain.storage.StorageItemUpdateRequest;
 import dev.mmatokovic.pantrio.domain.storage.StorageRequest;
 import dev.mmatokovic.pantrio.domain.storage.StorageResponse;
+import dev.mmatokovic.pantrio.infra.logging.HttpDiagnostics;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -40,7 +41,10 @@ public class StorageController {
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<StorageResponse>> index(@ParameterObject @PageableDefault(sort = "id") Pageable pageable) {
-        return ResponseEntity.ok(storageService.listStorages(pageable));
+        HttpDiagnostics.page(pageable);
+        var results = storageService.listStorages(pageable);
+        HttpDiagnostics.resultCount(results.size());
+        return ResponseEntity.ok(results);
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
@@ -71,7 +75,9 @@ public class StorageController {
     @PostMapping(value = "/{storageId}/items", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<StorageItemResponse> addItem(@PathVariable Long storageId,
                                                        @Valid @RequestBody StorageItemRequest request) {
+        HttpDiagnostics.requestQuantity(request.quantity());
         StorageItemResponse instance = stockService.addInstance(storageId, request);
+        HttpDiagnostics.responseQuantity(instance.quantity());
         URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{itemId}").buildAndExpand(request.itemId()).toUri();
         return ResponseEntity.created(location).body(instance);
     }
@@ -91,7 +97,10 @@ public class StorageController {
     public ResponseEntity<StorageItemResponse> restockItem(@PathVariable Long storageId,
                                                            @PathVariable Long itemId,
                                                            @Valid @RequestBody StorageItemUpdateRequest request) {
-        return ResponseEntity.ok(stockService.updateInstance(storageId, itemId, request));
+        HttpDiagnostics.requestQuantity(request.quantity());
+        var stock = stockService.updateInstance(storageId, itemId, request);
+        HttpDiagnostics.responseQuantity(stock.quantity());
+        return ResponseEntity.ok(stock);
     }
 
     @DeleteMapping("/{storageId}/items/{itemId}")

@@ -2,19 +2,25 @@
 
 One-stop comestibles management solution.
 
-Pantrio helps you manage pantry inventory with modern practices, using CQRS at the API level to separate commands (actions) from queries (read operations). It is a REST API only; use Swagger UI to try it.
+Pantrio helps you manage pantry inventory with modern practices, using CQRS at the API level to separate commands (actions) from queries (read operations). It is a REST API only; use the local Swagger UI to try it.
 
 ## Project structure
 
 - `pantrio-app` is the only deployable: Spring Boot, REST, Oracle and Liquibase startup, logging and the OpenFoodFacts adapter.
 - `pantrio-batch` contains job management, Quartz scheduling and the Spring Batch enrichment job. It is a library, not a second application.
-- `pantrio-domain` contains the items, storage, and product types and repository contracts used by both modules.
+- `pantrio-domain` owns Pantrio’s canonical data model, shared by the API application and the batch job.
 - `pantrio-liquibase` packages schema changes under `db/changelog`. The app runs them on startup or via `migrate`.
 - `pantrio-architecture-tests` checks the application and its libraries. Run `./mvnw -pl pantrio-architecture-tests -am test` from the root.
 
 The app produces a plain JAR for architecture tests and an executable `-exec.jar` for Docker and local runs.
 Dependencies point from app to batch, domain and Liquibase, and from batch to domain. The existing API, schema history,
 Quartz identities and schedule configuration are unchanged.
+
+### Canonical data model
+
+`Item` is the catalog entry, `Storage` is the location, and `Instance` is the stock of an item at that location, with its quantity and optional expiry date. `Product` is the normalized product lookup result, not a stored item. The OpenFoodFacts adapter maps its provider payload to `Product`; API-facing DTOs define the public contract and are distinct from the entities.
+
+The model is canonical **within Pantrio**, not a shared schema for other services. The module also contains the repository contracts and some API DTOs today, and its persisted entities use JPA. Canonical describes ownership of the data definitions, not a claim that the module is framework-free.
 
 ## Running locally
 
@@ -45,7 +51,7 @@ Use a fresh shell without the host JVM environment sourced. The Dockerfile packa
 docker compose -f docker/compose.yaml up -d --build --wait
 ```
 
-Swagger UI is at `http://localhost:8081/swagger-ui.html`. The Compose defaults are for local development only.
+The Compose defaults are for local development only. When enabled in the local Compose configuration, Swagger UI is at `http://localhost:8081/swagger-ui.html`.
 Set `PANTRIO_BATCH_JOB_ENABLED=false` before starting Compose to disable scheduled enrichment.
 
 ### Verify the build
@@ -59,6 +65,10 @@ Set `PANTRIO_BATCH_JOB_ENABLED=false` before starting Compose to disable schedul
 See the [release and operations guide](docs/deployment.md) for image promotion, one-off migrations, health probes,
 and rollback. Local development still runs Liquibase on application startup.
 
+## Security verification
+
+See the [OWASP ASVS evidence and deployment prerequisites](SECURITY-VERIFICATION.md) before exposing the service beyond a trusted network.
+
 ## HTTP logging
 
 Logs go to standard output in every environment: ECS JSON by default, readable text with the `local` profile.
@@ -71,7 +81,7 @@ headers, query strings or raw URLs. The former `pantrio.logging.http.max-body-by
 
 ## Endpoints
 
-Endpoints are versioned in the path (`/api/v1/...`, `/api/v2/...`, Spring Framework 7 API versioning); an unsupported version, or a path that does not exist in that version, answers 400. v2 is v1 with two differences: `PUT /api/v2/items/{id}` replaces the whole item (omitted optional fields are cleared, v1 keeps them; both versions require `name`), and `GET /pull/{barcode}` is gone (use `/products/{barcode}`). An unknown `sort` property answers 400. Swagger UI is at `/swagger-ui.html` and the OpenAPI document at `/v3/api-docs` (no auth). All endpoints need HTTP Basic auth as `user` / `PANTRIO_USER_PASSWORD` (role ADMIN): no credentials answer 401, the `prometheus` user (role METRICS, `/actuator/prometheus` only) answers 403. An update that races another one answers 409. The top-level `/items` and `/storages` lists return at most 100 entries per page (`size` above that is capped). Errors are `{"status", "message", "errors": [{"field", "detail"}]}` (`ErrorResponse`).
+Endpoints are versioned in the path (`/api/v1/...`, `/api/v2/...`, Spring Framework 7 API versioning); an unsupported version, or a path that does not exist in that version, answers 400. v2 is v1 with two differences: `PUT /api/v2/items/{id}` replaces the whole item (omitted optional fields are cleared, v1 keeps them; both versions require `name`), and `GET /pull/{barcode}` is gone (use `/products/{barcode}`). An unknown `sort` property answers 400. When enabled for local development, Swagger UI is at `/swagger-ui.html` and the OpenAPI document at `/v3/api-docs`. Both are off in the default application configuration. All endpoints need HTTP Basic auth as `user` / `PANTRIO_USER_PASSWORD` (role ADMIN): no credentials answer 401, the `prometheus` user (role METRICS, `/actuator/prometheus` only) answers 403. An update that races another one answers 409. The top-level `/items` and `/storages` lists return at most 100 entries per page (`size` above that is capped). Errors are `{"status", "message", "errors": [{"field", "detail"}]}` (`ErrorResponse`).
 
 | Method | Path | Success | Errors | What it does |
 |---|---|---|---|---|

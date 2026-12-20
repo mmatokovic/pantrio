@@ -1,0 +1,97 @@
+databaseChangeLog:
+  - preConditions:
+      - onFail: HALT
+      - onError: HALT
+      - dbms:
+          type: postgresql
+      - sqlCheck:
+          expectedResult: "1"
+          sql: SELECT CASE WHEN current_schema() = 'pantrio' THEN 1 ELSE 0 END
+      - sqlCheck:
+          expectedResult: "0"
+          sql: >
+            SELECT count(*) FROM pg_roles
+            WHERE rolname IN ('anon', 'authenticated', 'service_role')
+            AND has_schema_privilege(oid, 'pantrio', 'USAGE')
+
+  - changeSet:
+      id: postgres-domain-and-job-admission
+      author: pantrio
+      changes:
+        - sql:
+            sql: |
+              CREATE SEQUENCE items_seq START WITH 1 INCREMENT BY 50;
+              CREATE SEQUENCE storage_seq START WITH 1 INCREMENT BY 50;
+              CREATE SEQUENCE item_instance_seq START WITH 1 INCREMENT BY 50;
+
+              CREATE TABLE items (
+                id bigint PRIMARY KEY DEFAULT nextval('items_seq'),
+                name varchar(255) NOT NULL,
+                remarks varchar(4000),
+                unit varchar(20),
+                barcode varchar(13),
+                picture_url varchar(1024),
+                disabled boolean NOT NULL DEFAULT false,
+                version integer NOT NULL DEFAULT 0,
+                created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at timestamp,
+                enriched_at timestamp
+              );
+              CREATE UNIQUE INDEX idx_items_barcode ON items (barcode);
+
+              CREATE TABLE storage (
+                id bigint PRIMARY KEY DEFAULT nextval('storage_seq'),
+                name varchar(255) NOT NULL,
+                description varchar(4000),
+                disabled boolean NOT NULL DEFAULT false,
+                version integer NOT NULL DEFAULT 0,
+                created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
+              );
+              CREATE UNIQUE INDEX idx_storage_name ON storage (name);
+
+              CREATE TABLE item_instance (
+                id bigint PRIMARY KEY DEFAULT nextval('item_instance_seq'),
+                item_id bigint NOT NULL,
+                storage_id bigint NOT NULL,
+                quantity integer NOT NULL,
+                expiry_date date,
+                version integer NOT NULL DEFAULT 0,
+                created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT fk_item_instance_item FOREIGN KEY (item_id) REFERENCES items (id),
+                CONSTRAINT fk_item_instance_storage FOREIGN KEY (storage_id) REFERENCES storage (id),
+                CONSTRAINT uk_item_instance_storage_item UNIQUE (storage_id, item_id)
+              );
+              CREATE INDEX idx_item_instance_item ON item_instance (item_id);
+
+              CREATE TABLE pantrio_job_admission (
+                job_name varchar(100) CONSTRAINT pk_pantrio_job_admission PRIMARY KEY
+              );
+              INSERT INTO pantrio_job_admission (job_name) VALUES ('itemEnrichmentJob');
+
+  # Schema supplied by the pinned Spring Batch runtime dependency, also used for Oracle.
+  - changeSet:
+      id: postgres-spring-batch
+      author: pantrio
+      changes:
+        - sqlFile:
+            path: classpath:/org/springframework/batch/core/schema-postgresql.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: true
+        - sql:
+            sql: |
+              CREATE INDEX batch_je_job_inst_id_ix ON batch_job_execution (job_instance_id);
+              CREATE INDEX batch_se_job_exec_id_ix ON batch_step_execution (job_execution_id);
+              CREATE INDEX batch_jep_job_exec_id_ix ON batch_job_execution_params (job_execution_id);
+
+  - changeSet:
+      id: postgres-quartz
+      author: pantrio
+      changes:
+        - sqlFile:
+            path: postgresql/quartz-2.5.2.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true

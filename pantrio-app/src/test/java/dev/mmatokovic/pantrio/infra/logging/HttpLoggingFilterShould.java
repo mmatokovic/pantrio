@@ -52,12 +52,41 @@ class HttpLoggingFilterShould {
             assertThat(appender.list).singleElement().satisfies(event -> {
                 assertThat(event.getFormattedMessage()).isEqualTo("HTTP request completed");
                 assertThat(event.getKeyValuePairs()).extracting(pair -> pair.key)
-                    .containsExactly("http.request.method", "http.route", "http.response.status_code", "event.duration");
+                    .containsExactlyInAnyOrder("event.action", "http.request.method", "http.route", "http.response.status_code", "event.outcome", "event.duration");
                 assertThat(event.getKeyValuePairs()).extracting(pair -> pair.value)
-                    .startsWith("POST", "/api/v1/items/{id}", 400);
+                    .contains("http.server.request", "POST", "/api/v1/items/{id}", 400);
             });
         } finally {
             MDC.remove(HttpLoggingFilter.MDC_REQUEST_ID);
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+    }
+
+    @Test
+    void logUnexpectedServerFailureOnceWithoutCapturingThrowable() throws Exception {
+        var request = new MockHttpServletRequest("PRIVATE-VERB", "/private-path");
+        var response = new MockHttpServletResponse();
+        var filter = new HttpLoggingFilter(new HttpLoggingProperties(List.of()));
+        var logger = (Logger) LoggerFactory.getLogger(HttpLoggingFilter.class);
+        var appender = new ListAppender<ILoggingEvent>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            filter.doFilter(request, response, (actualRequest, actualResponse) -> {
+                actualRequest.setAttribute(HttpFailureDetails.ATTRIBUTE,
+                    HttpFailureDetails.from(new IllegalStateException("private-exception"), null));
+                response.setStatus(500);
+            });
+            assertThat(appender.list).singleElement().satisfies(event -> {
+                assertThat(event.getThrowableProxy()).isNull();
+                assertThat(event.getKeyValuePairs()).extracting(pair -> pair.value)
+                    .contains("_OTHER", 500, "failure", IllegalStateException.class.getName())
+                    .doesNotContain("private-exception", "/private-path", "PRIVATE-VERB");
+                assertThat(event.getKeyValuePairs()).extracting(pair -> pair.key)
+                    .contains("error.origin.function", "error.origin.line");
+            });
+        } finally {
             logger.detachAppender(appender);
             appender.stop();
         }

@@ -15,6 +15,7 @@ import java.sql.SQLException;
 public class JobAdmissionLock implements JobAdmission {
 
     private static final int ORACLE_RESOURCE_BUSY = 54;
+    private static final String POSTGRES_LOCK_NOT_AVAILABLE = "55P03";
 
     private final JdbcTemplate jdbcTemplate;
     private final TransactionTemplate lockTransaction;
@@ -42,7 +43,7 @@ public class JobAdmissionLock implements JobAdmission {
             jdbcTemplate.queryForObject("SELECT job_name FROM pantrio_job_admission WHERE job_name = ? FOR UPDATE NOWAIT", String.class, jobName);
         } catch (DataAccessException failure) {
             for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
-                if (cause instanceof SQLException sql && sql.getErrorCode() == ORACLE_RESOURCE_BUSY) {
+                if (cause instanceof SQLException sql && (sql.getErrorCode() == ORACLE_RESOURCE_BUSY || POSTGRES_LOCK_NOT_AVAILABLE.equals(sql.getSQLState()))) {
                     throw new ConflictException("Job " + jobName + " is already running");
                 }
             }
