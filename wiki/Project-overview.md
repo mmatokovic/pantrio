@@ -62,6 +62,8 @@ Set `PANTRIO_BATCH_JOB_ENABLED=false` before starting Compose to disable schedul
 
 ## Deployment
 
+Browse the [documentation index](Home.md) for all backend guides.
+
 See the [release and operations guide](Deployment.md) for image promotion, one-off migrations, health probes,
 and rollback. Local development still runs Liquibase on application startup.
 

@@ -1,6 +1,6 @@
 # Pantrio backend documentation
 
-This index covers the first-party Markdown tracked in the backend repository. The files in this folder are repository documentation; nothing has been published to GitHub Wiki. Original files remain where they are.
+This index covers the first-party Markdown tracked in the backend repository. The files in this folder are repository documentation; nothing has been published to GitHub Wiki. Operational guides live here. The project README, security verification record, and contributor and development references still have their canonical copies in the repository locations that use them.
 
 ## Start here
 
