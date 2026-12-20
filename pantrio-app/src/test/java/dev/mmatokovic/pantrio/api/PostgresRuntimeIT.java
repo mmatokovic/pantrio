@@ -5,11 +5,14 @@ import dev.mmatokovic.pantrio.domain.product.ProductRepository;
 import io.restassured.RestAssured;
 import io.restassured.specification.RequestSpecification;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.quartz.JobKey;
 import org.quartz.Scheduler;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
@@ -31,6 +34,7 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.mockito.Mockito.when;
 
 @ActiveProfiles("postgresql")
+@ExtendWith(OutputCaptureExtension.class)
 @Import(PostgresRuntimeIT.PostgresConfig.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
     "security.user.password=postgres-test",
@@ -58,15 +62,16 @@ class PostgresRuntimeIT {
     private ProductRepository productRepository;
 
     @Test
-    void exerciseSchemaStockQuartzAndRealBatchAdmission() throws Exception {
+    void exerciseSchemaStockQuartzAndRealBatchAdmission(CapturedOutput output) throws Exception {
         assertThat(jdbc.queryForObject("SELECT current_schema()", String.class)).isEqualTo("pantrio");
         assertThat(scheduler.isStarted()).isTrue();
         assertThat(scheduler.getMetaData().isJobStoreClustered()).isTrue();
         assertThat(scheduler.checkExists(JobKey.jobKey(JOB_NAME))).isTrue();
 
-        var storage = request().body(Map.of("name", "Postgres pantry")).post("/api/v2/storages")
+        var storageName = "private-postgres-storage-marker";
+        var storage = request().body(Map.of("name", storageName)).post("/api/v2/storages")
             .then().statusCode(201).extract().jsonPath().getLong("id");
-        request().body(Map.of("name", "Postgres pantry")).post("/api/v2/storages")
+        request().body(Map.of("name", storageName)).post("/api/v2/storages")
             .then().statusCode(409).body("message", equalTo("Storage with this name already exists"));
         var item = request().body(Map.of("name", "Postgres stock", "barcode", "737628064502")).post("/api/v2/items")
             .then().statusCode(201).extract().jsonPath().getLong("id");
@@ -107,6 +112,7 @@ class PostgresRuntimeIT {
         request().delete(stockPath + "/" + item).then().statusCode(204);
         request().delete("/api/v2/items/" + item).then().statusCode(204);
         request().delete("/api/v2/storages/" + storage).then().statusCode(204);
+        assertThat(output.getAll()).doesNotContain(storageName);
     }
 
     private RequestSpecification request() {
