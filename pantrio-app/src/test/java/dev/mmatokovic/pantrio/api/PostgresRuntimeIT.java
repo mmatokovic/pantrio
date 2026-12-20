@@ -9,6 +9,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.quartz.JobKey;
 import org.quartz.Scheduler;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.jdbc.autoconfigure.JdbcConnectionDetails;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -125,7 +126,7 @@ class PostgresRuntimeIT {
     static class PostgresConfig {
 
         @Bean
-        @ServiceConnection
+        @ServiceConnection(type = JdbcConnectionDetails.class)
         PostgreSQLContainer postgres() {
             return new PostgreSQLContainer(DockerImageName.parse("postgres:17"))
                 .withInitScript("postgresql-test-init.sql");
