@@ -206,6 +206,8 @@ jobs:
         timeout-minutes: 2
         run: |
           docker compose -p pantrio-smoke -f docker/compose.yaml -f docker/compose.ci.yaml down --volumes --timeout 10
+      - name: Smoke-test packaged app against PostgreSQL
+        run: bash .github/scripts/smoke-postgres.sh pantrio:ci
       - name: Archive the tested image
         if: success() && github.event_name == 'workflow_dispatch' && inputs.retain_image && github.ref == 'refs/heads/main' && steps.release.outputs.version != ''
         timeout-minutes: 3
