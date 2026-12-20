@@ -6,6 +6,7 @@ import dev.mmatokovic.pantrio.domain.exception.InvalidRequestException;
 import dev.mmatokovic.pantrio.domain.exception.NoSuchElementFoundException;
 import dev.mmatokovic.pantrio.domain.product.ProductLookupException;
 import dev.mmatokovic.pantrio.infra.jdbc.OracleDataIntegrityMessages;
+import dev.mmatokovic.pantrio.infra.jdbc.PostgresDataIntegrityMessages;
 import dev.mmatokovic.pantrio.infra.logging.HttpFailureDetails;
 import jakarta.persistence.EntityNotFoundException;
 import org.jspecify.annotations.NonNull;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
@@ -40,7 +42,9 @@ public class ErrorHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     @Nullable ResponseEntity<Object> handleDataIntegrityViolation(DataIntegrityViolationException ex, WebRequest request) {
-        return respond(ex, HttpStatus.CONFLICT, OracleDataIntegrityMessages.describe(ex), request);
+        var deleting = request instanceof ServletWebRequest servlet && "DELETE".equals(servlet.getRequest().getMethod());
+        var postgres = PostgresDataIntegrityMessages.describe(ex, deleting);
+        return respond(ex, HttpStatus.CONFLICT, postgres != null ? postgres : OracleDataIntegrityMessages.describe(ex), request);
     }
 
     @ExceptionHandler(OptimisticLockingFailureException.class)
