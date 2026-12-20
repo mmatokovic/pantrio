@@ -14,7 +14,6 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
-import org.springframework.mock.env.MockEnvironment;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -125,11 +124,11 @@ class MobileSupabaseAuthShould {
     }
 
     @Test
-    void rejectConflictingProfilesAndIncorrectJwkEndpoint() {
-        var conflicting = new MockEnvironment().withProperty("spring.profiles.active", "production-oidc,production-supabase-auth");
-        assertThatThrownBy(() -> new MobileSupabaseAuthConfig(conflicting))
-            .isInstanceOf(IllegalStateException.class).hasMessageContaining("only one");
-        var config = new MobileSupabaseAuthConfig(new MockEnvironment());
+    void rejectNonHttpsIssuerAndIncorrectJwkEndpoint() {
+        var config = new MobileSupabaseAuthConfig();
+        String insecure = "http://pantrio-test.supabase.co/auth/v1";
+        assertThatThrownBy(() -> config.supabaseJwtDecoder(insecure, insecure + "/.well-known/jwks.json", PILOT))
+            .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> config.supabaseJwtDecoder(ISSUER, "https://elsewhere.example/auth/v1/.well-known/jwks.json", PILOT))
             .isInstanceOf(IllegalArgumentException.class);
     }
