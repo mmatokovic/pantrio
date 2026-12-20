@@ -52,7 +52,7 @@ class HttpLoggingFilterShould {
             assertThat(appender.list).singleElement().satisfies(event -> {
                 assertThat(event.getFormattedMessage()).isEqualTo("HTTP request completed");
                 assertThat(event.getKeyValuePairs()).extracting(pair -> pair.key)
-                    .containsExactlyInAnyOrder("event.action", "http.request.method", "http.route", "http.response.status_code", "event.duration");
+                    .containsExactlyInAnyOrder("event.action", "http.request.method", "http.route", "http.response.status_code", "event.outcome", "event.duration");
                 assertThat(event.getKeyValuePairs()).extracting(pair -> pair.value)
                     .contains("http.server.request", "POST", "/api/v1/items/{id}", 400);
             });

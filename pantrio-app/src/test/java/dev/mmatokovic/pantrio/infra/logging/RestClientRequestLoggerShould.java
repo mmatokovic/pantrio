@@ -46,7 +46,7 @@ class RestClientRequestLoggerShould {
             assertThat(appender.list).singleElement().satisfies(event -> {
                 assertThat(event.getFormattedMessage()).isEqualTo("HTTP outbound response headers received");
                 assertThat(event.getKeyValuePairs()).extracting(pair -> pair.key)
-                    .containsExactly("event.action", "http.request.method", "server.address", "http.response.status_code", "event.duration");
+                    .containsExactly("event.action", "http.request.method", "server.address", "http.response.status_code", "event.outcome", "event.duration");
                 assertThat(event.getKeyValuePairs()).extracting(pair -> pair.value).startsWith("http.client.request", "POST", "upstream.example", 400);
             });
             verifyNoMoreInteractions(execution, response);

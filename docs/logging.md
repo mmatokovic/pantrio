@@ -9,6 +9,7 @@ Pantrio writes Spring Boot ECS JSON to stdout by default. Let the container or l
 | `trace.id`, `span.id` | Micrometer trace context on all logs emitted with active trace context |
 | `http.request.method`, `http.route`, `http.response.status_code` | Method, MVC route template, and response status |
 | `event.action` | Stable event identifier distinguishing server requests from upstream client attempts |
+| `event.outcome` | `failure` for an HTTP error or an escaped exception; `success` for a completed exchange below 400 |
 | `event.duration` | Elapsed nanoseconds; outbound timing stops when response headers arrive |
 | `error.code` | Fixed provider failure reason, such as `UNREACHABLE` or `CAPACITY` |
 
@@ -16,4 +17,4 @@ The request filter keeps the caller's request ID only if it is 1–64 ASCII lett
 
 Application HTTP events omit query strings, credentials, headers, and request and response bodies. Provider failures expose a fixed category rather than retaining the original HTTP exception, which may contain the upstream response body. Unexpected internal request failures retain the exception type and source location, without logging the original exception message. A handled server-side failure is part of the one inbound request event; each outbound interceptor invocation is a distinct event, with its own span when tracing is active; lower-level wire retries may share that invocation. Framework diagnostics are separate. Use the existing Hikari pool metrics for saturation and wait times. This change adds neither per-query tracing nor repository operation logs; SQL bind values are not application log fields.
 
-The enrichment step emits one `batch.enrichment.step` summary with its execution ID, status and aggregate counts. Pantrio uses SLF4J for application logs; the Spring Boot OpenTelemetry starter and deployment configuration still control tracing and export. Logs remain usable without a Collector and no trace ID is forged when context is absent.
+The enrichment step emits one `batch.enrichment.step` summary with its execution ID, status and aggregate counts. Pantrio uses SLF4J for application logs; the Spring Boot OpenTelemetry starter and deployment configuration still control tracing and export. The Compose deployment's OTLP endpoint contract is unchanged. Logging does not send logs to OTLP or wait for a Collector, and omits trace IDs when no trace context exists.

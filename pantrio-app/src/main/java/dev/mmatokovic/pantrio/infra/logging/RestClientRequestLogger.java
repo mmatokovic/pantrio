@@ -27,6 +27,7 @@ public final class RestClientRequestLogger implements ClientHttpRequestIntercept
                     .addKeyValue("http.request.method", request.getMethod().name())
                     .addKeyValue("server.address", request.getURI().getHost())
                     .addKeyValue("http.response.status_code", status.value())
+                    .addKeyValue("event.outcome", status.isError() ? "failure" : "success")
                     .addKeyValue("event.duration", System.nanoTime() - startNanos)
                     .log("HTTP outbound response headers received");
                 return response;
@@ -36,6 +37,7 @@ public final class RestClientRequestLogger implements ClientHttpRequestIntercept
             }
         } catch (IOException | RuntimeException e) {
             log.atWarn()
+                .addKeyValue("event.outcome", "failure")
                 .addKeyValue("event.action", "http.client.request")
                 .addKeyValue("http.request.method", request.getMethod().name())
                 .addKeyValue("server.address", request.getURI().getHost())
