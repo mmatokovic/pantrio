@@ -63,6 +63,35 @@ class HttpLoggingFilterShould {
         }
     }
 
+    @Test
+    void logUnexpectedServerFailureOnceWithoutCapturingThrowable() throws Exception {
+        var request = new MockHttpServletRequest("PRIVATE-VERB", "/private-path");
+        var response = new MockHttpServletResponse();
+        var filter = new HttpLoggingFilter(new HttpLoggingProperties(List.of()));
+        var logger = (Logger) LoggerFactory.getLogger(HttpLoggingFilter.class);
+        var appender = new ListAppender<ILoggingEvent>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            filter.doFilter(request, response, (actualRequest, actualResponse) -> {
+                actualRequest.setAttribute(HttpFailureDetails.ATTRIBUTE,
+                    HttpFailureDetails.from(new IllegalStateException("private-exception"), null));
+                response.setStatus(500);
+            });
+            assertThat(appender.list).singleElement().satisfies(event -> {
+                assertThat(event.getThrowableProxy()).isNull();
+                assertThat(event.getKeyValuePairs()).extracting(pair -> pair.value)
+                    .contains("_OTHER", 500, "failure", IllegalStateException.class.getName())
+                    .doesNotContain("private-exception", "/private-path", "PRIVATE-VERB");
+                assertThat(event.getKeyValuePairs()).extracting(pair -> pair.key)
+                    .contains("error.origin.function", "error.origin.line");
+            });
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+    }
+
     @ParameterizedTest
     @CsvSource({
         "/warehouse/actuator, true",

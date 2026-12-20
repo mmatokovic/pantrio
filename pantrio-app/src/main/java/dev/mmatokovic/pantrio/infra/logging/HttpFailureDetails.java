@@ -13,14 +13,15 @@ public record HttpFailureDetails(String type, @Nullable String code, @Nullable S
         return new HttpFailureDetails(error.getClass().getName(), code, code == null && frames.length > 0 ? frames[0] : null);
     }
 
-    void addTo(LoggingEventBuilder event) {
-        event.addKeyValue("error.type", type);
+    LoggingEventBuilder addTo(LoggingEventBuilder event) {
+        event = event.addKeyValue("error.type", type);
         if (code != null) {
-            event.addKeyValue("error.code", code);
+            event = event.addKeyValue("error.code", code);
         }
         if (origin != null) {
-            event.addKeyValue("error.origin.function", origin.getClassName() + "." + origin.getMethodName())
+            event = event.addKeyValue("error.origin.function", origin.getClassName() + "." + origin.getMethodName())
                 .addKeyValue("error.origin.line", origin.getLineNumber());
         }
+        return event;
     }
 }

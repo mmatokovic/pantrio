@@ -47,9 +47,9 @@ final class HttpLoggingFilter extends OncePerRequestFilter {
         } catch (IOException | ServletException | RuntimeException e) {
             var event = log.atError().addKeyValue("event.outcome", "failure");
             if (response.isCommitted()) {
-                event.addKeyValue("http.response.status_code", response.getStatus());
+                event = event.addKeyValue("http.response.status_code", response.getStatus());
             }
-            HttpFailureDetails.from(e, null).addTo(event);
+            event = HttpFailureDetails.from(e, null).addTo(event);
             describeExchange(event, request, System.nanoTime() - startNanos).log("HTTP request failed");
             throw e;
         } finally {
@@ -84,7 +84,7 @@ final class HttpLoggingFilter extends OncePerRequestFilter {
             .addKeyValue("http.response.status_code", status)
             .addKeyValue("event.outcome", status >= 400 ? "failure" : "success");
         if (status >= 500 && request.getAttribute(HttpFailureDetails.ATTRIBUTE) instanceof HttpFailureDetails failure) {
-            failure.addTo(event);
+            event = failure.addTo(event);
         }
         describeExchange(event, request, durationNanos).log("HTTP request completed");
     }
