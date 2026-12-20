@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
+import org.springframework.test.context.TestPropertySource;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
@@ -22,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The compatibility check itself runs in the {@code openapi-diff-maven} plugin (verify phase),
  * because openapi-diff cannot share a classpath with springdoc's swagger-core 3.
  */
+@TestPropertySource(properties = {"springdoc.api-docs.enabled=true", "springdoc.swagger-ui.enabled=true"})
 class ContractFreezeIT extends BaseIntegrationTest {
 
     private static final Path CONTRACT_DIR = Path.of("target", "contract");
