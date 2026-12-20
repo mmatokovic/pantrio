@@ -18,8 +18,10 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
@@ -30,17 +32,21 @@ import java.util.Map;
 
 import static dev.mmatokovic.pantrio.infra.job.QuartzConfig.JOB_NAME;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.equalTo;
 import static org.mockito.Mockito.when;
 
 @ActiveProfiles("postgresql")
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @ExtendWith(OutputCaptureExtension.class)
 @Import(PostgresRuntimeIT.PostgresConfig.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
     "security.user.password=postgres-test",
     "security.prometheus.password=postgres-prometheus",
     "batch.job.schedule=0 0 0 1 1 ? 2099",
+    "spring.quartz.scheduler-name=pantrio-postgresql-test",
+    "spring.quartz.properties.org.quartz.scheduler.instanceName=pantrio-postgresql-test",
     "openfoodfacts.host=http://127.0.0.1:1",
     "OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:1",
     "management.tracing.export.enabled=false",
@@ -73,13 +79,16 @@ class PostgresRuntimeIT {
         var storageName = "private-postgres-storage-marker";
         var storage = request().body(Map.of("name", storageName)).post("/api/v2/storages")
             .then().statusCode(201).extract().jsonPath().getLong("id");
-        request().body(Map.of("name", storageName)).post("/api/v2/storages")
-            .then().statusCode(409).body("message", equalTo("Storage with this name already exists"));
+        // The normal API checks storage names before insert. Exercise the real driver conflict directly.
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO storage (name) VALUES (?)", storageName))
+            .isInstanceOf(DataIntegrityViolationException.class).hasMessageNotContaining(storageName);
         var item = request().body(Map.of("name", "Postgres stock", "barcode", "737628064502")).post("/api/v2/items")
             .then().statusCode(201).extract().jsonPath().getLong("id");
         var stockPath = "/api/v2/storages/" + storage + "/items";
         request().body(Map.of("itemId", item, "quantity", 2, "expiryDate", "2030-01-02")).post(stockPath)
             .then().statusCode(201).body("quantity", equalTo(2));
+        request().body(Map.of("itemId", item, "quantity", 2)).post(stockPath)
+            .then().statusCode(409).body("message", equalTo("Item instance with same storage and item already exists"));
         request().body(Map.of("quantity", 7, "expiryDate", "2030-01-03")).put(stockPath + "/" + item)
             .then().statusCode(200).body("quantity", equalTo(7)).body("expiryDate", equalTo("2030-01-03"));
         request().get(stockPath).then().statusCode(200).body("[0].quantity", equalTo(7));
