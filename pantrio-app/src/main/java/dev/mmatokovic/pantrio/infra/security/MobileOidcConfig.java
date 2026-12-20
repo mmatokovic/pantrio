@@ -1,5 +1,8 @@
 package dev.mmatokovic.pantrio.infra.security;
 
+import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
+import com.nimbusds.jose.proc.SecurityContext;
+import com.nimbusds.jose.util.Resource;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -23,16 +26,22 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
+import java.io.IOException;
+import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Objects;
 
 @Configuration(proxyBeanMethods = false)
 @Profile("production-oidc")
 class MobileOidcConfig {
+
+    private static final int MAX_JWK_SET_BYTES = 256 * 1024;
 
     @Bean
     @Order(1)
@@ -58,7 +67,7 @@ class MobileOidcConfig {
     @Bean
     JwtDecoder mobileJwtDecoder(@Value("${pantrio.mobile.oidc.issuer}") String issuer,
                                 @Value("${pantrio.mobile.oidc.jwk-set-uri}") String jwkSetUri,
-                                @Value("${pantrio.mobile.oidc.audience}") String audience) {
+                                @Value("${pantrio.mobile.oidc.audience}") String audience) throws MalformedURLException {
         URI issuerUri = requireHttps(issuer, "issuer");
         URI keysUri = requireHttps(jwkSetUri, "JWK set URI");
         if (!issuerUri.getHost().equalsIgnoreCase(keysUri.getHost()) || port(issuerUri) != port(keysUri)) {
@@ -73,11 +82,28 @@ class MobileOidcConfig {
             .build();
         var factory = new JdkClientHttpRequestFactory(client);
         factory.setReadTimeout(Duration.ofSeconds(5));
-        var decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri)
-            .restOperations(new RestTemplate(factory))
-            .build();
+        var restClient = RestClient.builder().requestFactory(factory).build();
+        var keySource = JWKSourceBuilder.<SecurityContext>create(keysUri.toURL(), ignored -> retrieveKeys(restClient, keysUri)).build();
+        var decoder = NimbusJwtDecoder.withJwkSource(keySource).build();
         decoder.setJwtValidator(tokenValidator(issuer, audience));
         return decoder;
+    }
+
+    private static Resource retrieveKeys(RestClient client, URI keysUri) throws IOException {
+        try {
+            return client.get().uri(keysUri).exchange((request, response) -> {
+                if (!response.getStatusCode().is2xxSuccessful()) {
+                    throw new IOException("Unable to retrieve mobile OIDC keys");
+                }
+                var bytes = response.getBody().readNBytes(MAX_JWK_SET_BYTES + 1);
+                if (bytes.length > MAX_JWK_SET_BYTES) {
+                    throw new IOException("Mobile OIDC key set is too large");
+                }
+                return new Resource(new String(bytes, StandardCharsets.UTF_8), "application/json");
+            });
+        } catch (RestClientException ex) {
+            throw new IOException("Unable to retrieve mobile OIDC keys", ex);
+        }
     }
 
     static OAuth2TokenValidator<Jwt> tokenValidator(String issuer, String audience) {

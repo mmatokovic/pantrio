@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -110,17 +111,17 @@ class MobileOidcShould {
 
     @EnableWebMvc
     @EnableWebSecurity
-    @Import({MobileOidcConfig.class, Routes.class})
+    @Import({MobileOidcConfig.class, RoutesController.class})
     @TestConfiguration(proxyBeanMethods = false)
     static class Config {
     }
 
     @RestController
-    static class Routes {
+    static class RoutesController {
 
         @GetMapping({PRODUCT, "/api/v2/storages"})
-        String sample() {
-            return "fixture";
+        ResponseEntity<String> sample() {
+            return ResponseEntity.ok("fixture");
         }
     }
 }
