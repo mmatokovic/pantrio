@@ -5,6 +5,7 @@ import dev.mmatokovic.pantrio.domain.exception.ConflictException;
 import dev.mmatokovic.pantrio.domain.exception.InvalidRequestException;
 import dev.mmatokovic.pantrio.domain.exception.NoSuchElementFoundException;
 import dev.mmatokovic.pantrio.domain.product.ProductLookupException;
+import dev.mmatokovic.pantrio.infra.jdbc.OracleDataIntegrityMessages;
 import dev.mmatokovic.pantrio.infra.logging.HttpFailureDetails;
 import jakarta.persistence.EntityNotFoundException;
 import org.jspecify.annotations.NonNull;

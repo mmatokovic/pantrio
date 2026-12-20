@@ -1,4 +1,4 @@
-package dev.mmatokovic.pantrio;
+package dev.mmatokovic.pantrio.infra.jdbc;
 
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
@@ -6,12 +6,12 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 import org.springframework.boot.liquibase.autoconfigure.LiquibaseAutoConfiguration;
 
-final class SchemaMigration {
+public final class SchemaMigration {
 
     private SchemaMigration() {
     }
 
-    static void run() {
+    public static void run() {
         new SpringApplicationBuilder(MigrationSources.class)
             .web(WebApplicationType.NONE)
             .run("--spring.main.web-application-type=none", "--spring.liquibase.enabled=true")
