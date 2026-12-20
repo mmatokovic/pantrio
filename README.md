@@ -62,7 +62,9 @@ Set `PANTRIO_BATCH_JOB_ENABLED=false` before starting Compose to disable schedul
 
 ## Deployment
 
-See the [release and operations guide](docs/deployment.md) for image promotion, one-off migrations, health probes,
+Browse the [documentation index](wiki/Home.md) for all backend guides.
+
+See the [release and operations guide](wiki/Deployment.md) for image promotion, one-off migrations, health probes,
 and rollback. Local development still runs Liquibase on application startup.
 
 ## Security verification
@@ -72,7 +74,7 @@ See the [OWASP ASVS evidence and deployment prerequisites](SECURITY-VERIFICATION
 ## HTTP logging
 
 Logs go to standard output in every environment: ECS JSON by default, readable text with the `local` profile.
-The container platform owns routing and retention. See [Logging](docs/logging.md) for field meanings and privacy rules.
+The container platform owns routing and retention. See [Logging](wiki/HTTP-Logging.md) for field meanings and privacy rules.
 HTTP logs record the method, matched route (or `unmatched`), status and duration for inbound requests,
 and the upstream hostname, status and time to response headers for outbound calls. Durations use nanoseconds.
 Inbound responses include `X-Request-Id` for correlation on logged routes. HTTP logs do not capture bodies,

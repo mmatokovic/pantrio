@@ -54,7 +54,7 @@ docker buildx imagetools inspect "$release_tag"
 Record the registry digest, not `image-id.txt`: the latter identifies the locally loaded image and
 is not the registry manifest digest. Do not start a publish after failed verification.
 
-See [PostgreSQL and Supabase deployment](postgresql.md) to choose PostgreSQL instead of the default Oracle profile.
+See [PostgreSQL and Supabase deployment](PostgreSQL.md) to choose PostgreSQL instead of the default Oracle profile.
 
 ## One-off migrations
 
@@ -73,7 +73,7 @@ docker run --rm --env-file "$PANTRIO_ENV" --network "$PANTRIO_NETWORK" "$PANTRIO
 Require a zero exit status before enabling traffic. For ordinary deployed replicas use the same image and
 set `SPRING_LIQUIBASE_ENABLED=false`; local and test startup still migrate by default. A schema upgrade
 which is not compatible with running writers needs a maintenance window. For the pooled Oracle sequence
-upgrade, follow the [sequence runbook](oracle-sequence-upgrade.md).
+upgrade, follow the [sequence runbook](Oracle-Sequence-Upgrade.md).
 
 ## Health, shutdown and logs
 
