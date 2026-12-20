@@ -11,7 +11,7 @@ services:
     healthCheckPath: /actuator/health/readiness
     envVars:
       - key: SPRING_PROFILES_ACTIVE
-        value: supabase,production-oidc
+        value: supabase,production-supabase-auth
       - key: PANTRIO_DB_HOST
         sync: false
       - key: PANTRIO_DB_USER
@@ -20,11 +20,11 @@ services:
         sync: false
       - key: PANTRIO_DB_CA_CERT
         value: /etc/secrets/supabase-root.crt
-      - key: PANTRIO_MOBILE_OIDC_ISSUER
+      - key: PANTRIO_MOBILE_SUPABASE_ISSUER
         sync: false
-      - key: PANTRIO_MOBILE_OIDC_JWK_SET_URI
+      - key: PANTRIO_MOBILE_SUPABASE_JWK_SET_URI
         sync: false
-      - key: PANTRIO_MOBILE_OIDC_AUDIENCE
+      - key: PANTRIO_MOBILE_SUPABASE_ALLOWED_SUBJECTS
         sync: false
       - key: PANTRIO_USER_PASSWORD
         generateValue: true

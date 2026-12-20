@@ -6,10 +6,10 @@ fail() {
   exit 78
 }
 
-[ "${SPRING_PROFILES_ACTIVE:-}" = "supabase,production-oidc" ] ||
-  fail 'SPRING_PROFILES_ACTIVE must be supabase,production-oidc'
+[ "${SPRING_PROFILES_ACTIVE:-}" = "supabase,production-supabase-auth" ] ||
+  fail 'SPRING_PROFILES_ACTIVE must be supabase,production-supabase-auth'
 [ -f /app/production-profiles-present ] ||
-  fail 'This artifact does not contain both PostgreSQL/Supabase and production OIDC support'
+  fail 'This artifact does not contain both PostgreSQL/Supabase and production Supabase Auth support'
 
 case "${PANTRIO_DB_HOST:-}" in
   *[!A-Za-z0-9.-]*) fail 'PANTRIO_DB_HOST must be a Supabase host without a scheme, port or query' ;;
@@ -28,9 +28,15 @@ fi
 
 [ "${PANTRIO_BATCH_JOB_ENABLED:-}" = false ] || fail 'Scheduled batch must be disabled'
 [ "${SPRING_LIQUIBASE_ENABLED:-}" = false ] || fail 'Migrate separately before starting the service'
-[ -n "${PANTRIO_MOBILE_OIDC_ISSUER:-}" ] &&
-[ -n "${PANTRIO_MOBILE_OIDC_JWK_SET_URI:-}" ] &&
-[ -n "${PANTRIO_MOBILE_OIDC_AUDIENCE:-}" ] || fail 'Production HTTPS OIDC issuer, JWKS and audience are required'
+[ -n "${PANTRIO_MOBILE_SUPABASE_ISSUER:-}" ] &&
+[ -n "${PANTRIO_MOBILE_SUPABASE_JWK_SET_URI:-}" ] &&
+[ -n "${PANTRIO_MOBILE_SUPABASE_ALLOWED_SUBJECTS:-}" ] || fail 'Supabase Auth HTTPS issuer, JWKS and allowed pilot user UUIDs are required'
+case "$PANTRIO_MOBILE_SUPABASE_ISSUER" in
+  https://*/auth/v1) ;;
+  *) fail 'Supabase Auth issuer must be an HTTPS URL ending in /auth/v1' ;;
+esac
+[ "$PANTRIO_MOBILE_SUPABASE_JWK_SET_URI" = "$PANTRIO_MOBILE_SUPABASE_ISSUER/.well-known/jwks.json" ] ||
+  fail 'Supabase Auth JWKS must match the configured issuer'
 [ -n "${PANTRIO_USER_PASSWORD:-}" ] && [ -n "${PANTRIO_PROMETHEUS_PASSWORD:-}" ] ||
   fail 'Generated legacy and operational passwords must be present (neither enables public Basic inventory)'
 exec java -jar /app/app.jar

@@ -10,7 +10,7 @@ RUN set -eu; \
     cp "$1" /out/app.jar; \
     jar tf /out/app.jar > /out/entries; \
     if grep -Fxq 'BOOT-INF/classes/application-supabase.properties' /out/entries \
-      && grep -Fxq 'BOOT-INF/classes/dev/mmatokovic/pantrio/infra/security/MobileOidcConfig.class' /out/entries; then \
+      && grep -Fxq 'BOOT-INF/classes/dev/mmatokovic/pantrio/infra/security/MobileSupabaseAuthConfig.class' /out/entries; then \
         touch /out/production-profiles-present; \
     fi; \
     rm /out/entries
