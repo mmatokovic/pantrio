@@ -26,7 +26,7 @@ class MobileAuthProfileGuardShould {
             context.getEnvironment().setActiveProfiles("supabase", "production-supabase-auth");
             context.register(MobileAuthProfileGuard.class);
             context.refresh();
-            assertThat(context.containsBean("rejectSimultaneousMobileAuthProviders")).isFalse();
+            assertThat(context.getBeansOfType(MobileAuthProfileGuard.class)).isEmpty();
         }
     }
 }

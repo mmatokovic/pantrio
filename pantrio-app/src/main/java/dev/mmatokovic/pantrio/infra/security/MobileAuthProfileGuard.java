@@ -1,19 +1,17 @@
 package dev.mmatokovic.pantrio.infra.security;
 
 import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Component;
 
-@Configuration(proxyBeanMethods = false)
+@Component
 @Profile("production-oidc & production-supabase-auth")
-class MobileAuthProfileGuard {
+class MobileAuthProfileGuard implements BeanFactoryPostProcessor {
 
-    @Bean
-    static BeanFactoryPostProcessor rejectSimultaneousMobileAuthProviders() {
+    @Override
+    public void postProcessBeanFactory(ConfigurableListableBeanFactory beanFactory) {
         // Runs before decoder creation and before either security filter chain can serve requests.
-        return ignored -> {
-            throw new IllegalStateException("Select only one Pantrio production mobile auth profile");
-        };
+        throw new IllegalStateException("Select only one Pantrio production mobile auth profile");
     }
 }
