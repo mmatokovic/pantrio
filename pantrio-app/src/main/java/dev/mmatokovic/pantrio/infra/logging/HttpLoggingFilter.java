@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.MDC;
+import org.slf4j.spi.LoggingEventBuilder;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerMapping;
 
@@ -44,15 +45,12 @@ final class HttpLoggingFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
             logExchange(request, response.getStatus(), System.nanoTime() - startNanos);
         } catch (IOException | ServletException | RuntimeException e) {
-            var event = HttpLoggingUtils.withTraceContext(log.atError())
-                .addKeyValue("http.request.method", request.getMethod())
-                .addKeyValue("http.route", route(request))
-                .addKeyValue("event.duration", System.nanoTime() - startNanos)
-                .addKeyValue("error.type", e.getClass().getName());
+            var event = log.atError();
             if (response.isCommitted()) {
-                event = event.addKeyValue("http.response.status_code", response.getStatus());
+                event.addKeyValue("http.response.status_code", response.getStatus());
             }
-            event.log("HTTP request failed");
+            HttpFailureDetails.from(e, null).addTo(event);
+            describeExchange(event, request, System.nanoTime() - startNanos).log("HTTP request failed");
             throw e;
         } finally {
             if (previousRequestId == null) {
@@ -82,12 +80,22 @@ final class HttpLoggingFilter extends OncePerRequestFilter {
     }
 
     private static void logExchange(HttpServletRequest request, int status, long durationNanos) {
-        var event = HttpLoggingUtils.withTraceContext(HttpLoggingUtils.eventForStatus(log, status));
-        event
-            .addKeyValue("http.request.method", request.getMethod())
+        var event = HttpLoggingUtils.eventForStatus(log, status)
+            .addKeyValue("http.response.status_code", status);
+        if (status >= 500 && request.getAttribute(HttpFailureDetails.ATTRIBUTE) instanceof HttpFailureDetails failure) {
+            failure.addTo(event);
+        }
+        describeExchange(event, request, durationNanos).log("HTTP request completed");
+    }
+
+    private static LoggingEventBuilder describeExchange(LoggingEventBuilder event,
+                                                                     HttpServletRequest request, long durationNanos) {
+        return event.addKeyValue("event.action", "http.server.request")
+            .addKeyValue("http.request.method", switch (request.getMethod()) {
+                case "CONNECT", "DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT", "TRACE" -> request.getMethod();
+                default -> "_OTHER";
+            })
             .addKeyValue("http.route", route(request))
-            .addKeyValue("http.response.status_code", status)
-            .addKeyValue("event.duration", durationNanos)
-            .log("HTTP request completed");
+            .addKeyValue("event.duration", durationNanos);
     }
 }

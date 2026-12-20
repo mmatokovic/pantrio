@@ -52,9 +52,9 @@ class HttpLoggingFilterShould {
             assertThat(appender.list).singleElement().satisfies(event -> {
                 assertThat(event.getFormattedMessage()).isEqualTo("HTTP request completed");
                 assertThat(event.getKeyValuePairs()).extracting(pair -> pair.key)
-                    .containsExactly("http.request.method", "http.route", "http.response.status_code", "event.duration");
+                    .containsExactlyInAnyOrder("event.action", "http.request.method", "http.route", "http.response.status_code", "event.duration");
                 assertThat(event.getKeyValuePairs()).extracting(pair -> pair.value)
-                    .startsWith("POST", "/api/v1/items/{id}", 400);
+                    .contains("http.server.request", "POST", "/api/v1/items/{id}", 400);
             });
         } finally {
             MDC.remove(HttpLoggingFilter.MDC_REQUEST_ID);

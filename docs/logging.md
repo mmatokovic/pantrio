@@ -6,11 +6,14 @@ Pantrio writes Spring Boot ECS JSON to stdout by default. Let the container or l
 | --- | --- |
 | `service.name`, `service.version`, `log.level` | Service and severity |
 | `http.request.id` | Validated `X-Request-Id` or a generated UUID, echoed on the response |
-| `trace.id`, `span.id` | Micrometer trace context on HTTP events when active |
+| `trace.id`, `span.id` | Micrometer trace context on all logs emitted with active trace context |
 | `http.request.method`, `http.route`, `http.response.status_code` | Method, MVC route template, and response status |
+| `event.action` | Stable event identifier distinguishing server requests from upstream client attempts |
 | `event.duration` | Elapsed nanoseconds; outbound timing stops when response headers arrive |
 | `error.code` | Fixed provider failure reason, such as `UNREACHABLE` or `CAPACITY` |
 
 The request filter keeps the caller's request ID only if it is 1–64 ASCII letters, digits, dots, underscores or hyphens. Don't put secrets or personal data in request IDs. Missing routes are logged as `unmatched`, not as raw paths. The default exclusions (actuator and Swagger/OpenAPI) match context-relative routes and their child paths only.
 
-Application HTTP events omit query strings, credentials, headers, and request and response bodies. Provider failures expose a fixed category rather than retaining the original HTTP exception, which may contain the upstream response body. Unexpected internal request failures retain the exception type and source location, without logging the original exception message. Framework startup diagnostics are separate.
+Application HTTP events omit query strings, credentials, headers, and request and response bodies. Provider failures expose a fixed category rather than retaining the original HTTP exception, which may contain the upstream response body. Unexpected internal request failures retain the exception type and source location, without logging the original exception message. A handled server-side failure is part of the one inbound request event; an outbound HTTP attempt is a distinct event, with its own span when tracing is active. Framework diagnostics are separate. Repository calls use existing metrics/tracing rather than per-query application logs; exception details and SQL bind values are not application log fields.
+
+The enrichment step emits one `batch.enrichment.step` summary with its execution ID, status and aggregate counts. Pantrio uses SLF4J for application logs; the Spring Boot OpenTelemetry starter and deployment configuration still control tracing and export. Logs remain usable without a Collector and no trace ID is forged when context is absent.
