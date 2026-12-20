@@ -74,6 +74,7 @@ docker run --detach --name "$application" --network "$network" --publish 127.0.0
   --env PANTRIO_USER_PASSWORD=dev-pg-api-smoke --env PANTRIO_PROMETHEUS_PASSWORD=dev-pg-prom-smoke \
   --env SPRING_LIQUIBASE_ENABLED=false --env PANTRIO_BATCH_JOB_ENABLED=false \
   --env PANTRIO_OPENFOODFACTS_HOST=http://127.0.0.1:1 \
+  --env OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:1 \
   --env MANAGEMENT_TRACING_EXPORT_ENABLED=false --env MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED=false \
   "$image" >/dev/null
 endpoint="http://$(docker port "$application" 8080/tcp)"

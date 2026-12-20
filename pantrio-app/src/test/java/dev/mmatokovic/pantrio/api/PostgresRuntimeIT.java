@@ -41,6 +41,7 @@ import static org.mockito.Mockito.when;
     "security.prometheus.password=postgres-prometheus",
     "batch.job.schedule=0 0 0 1 1 ? 2099",
     "openfoodfacts.host=http://127.0.0.1:1",
+    "OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:1",
     "management.tracing.export.enabled=false",
     "management.otlp.metrics.export.enabled=false"
 })
