@@ -99,6 +99,19 @@ class HttpLoggingEcsIT extends BaseIntegrationTest {
             "/api/v1/products/737628064502", "/api/v2/product/737628064502");
     }
 
+    @Test
+    void console_omitDiagnosticsByDefault(CapturedOutput output) {
+        var requestId = "ecs-default-diagnostics";
+        RestAssured.given().auth().preemptive().basic(USER_NAME, USER_PWD)
+            .header("X-Request-Id", requestId)
+            .queryParam("size", 3)
+            .when().get("/api/v1/items").then().statusCode(200);
+
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(
+            requestEvents(output.getOut(), JsonMapper.shared(), requestId)).singleElement().satisfies(event ->
+                assertThat(event.at("/pantrio/diagnostics").isMissingNode()).isTrue()));
+    }
+
     private static List<JsonNode> requestEvents(String stdout, JsonMapper mapper, String requestId) {
         return stdout.lines()
             .filter(line -> line.startsWith("{") && line.endsWith("}"))

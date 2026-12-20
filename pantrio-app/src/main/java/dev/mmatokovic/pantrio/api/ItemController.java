@@ -3,6 +3,7 @@ package dev.mmatokovic.pantrio.api;
 import dev.mmatokovic.pantrio.app.item.ItemService;
 import dev.mmatokovic.pantrio.domain.item.ItemRequest;
 import dev.mmatokovic.pantrio.domain.item.ItemResponse;
+import dev.mmatokovic.pantrio.infra.logging.HttpDiagnostics;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -35,7 +36,10 @@ public class ItemController {
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<ItemResponse>> index(@ParameterObject @PageableDefault(sort = "id") Pageable pageable) {
-        return ResponseEntity.ok(itemService.listItems(pageable));
+        HttpDiagnostics.page(pageable);
+        var results = itemService.listItems(pageable);
+        HttpDiagnostics.resultCount(results.size());
+        return ResponseEntity.ok(results);
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)

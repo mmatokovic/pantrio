@@ -41,6 +41,9 @@ final class HttpLoggingFilter extends OncePerRequestFilter {
         response.setHeader(REQUEST_ID_HEADER, requestId);
         var previousRequestId = MDC.get(MDC_REQUEST_ID);
         MDC.put(MDC_REQUEST_ID, requestId);
+        if (properties.diagnostics()) {
+            HttpDiagnostics.enable(request);
+        }
         try {
             chain.doFilter(request, response);
             logExchange(request, response.getStatus(), System.nanoTime() - startNanos);
@@ -91,7 +94,7 @@ final class HttpLoggingFilter extends OncePerRequestFilter {
 
     private static LoggingEventBuilder describeExchange(LoggingEventBuilder event,
                                                                      HttpServletRequest request, long durationNanos) {
-        return event.addKeyValue("event.action", "http.server.request")
+        return HttpDiagnostics.attach(request, event).addKeyValue("event.action", "http.server.request")
             .addKeyValue("http.request.method", switch (request.getMethod()) {
                 case "CONNECT", "DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT", "TRACE" -> request.getMethod();
                 default -> "_OTHER";
