@@ -1,3 +1,4 @@
+# Local development only. Use Docker Engine 28+ for loopback-published ports.
 name: pantrio
 services:
   oracle-db:
@@ -9,7 +10,7 @@ services:
       - APP_USER_PASSWORD=${APP_USER_PASSWORD:-oraclepwd123}
       - ORACLE_DATABASE=${ORACLE_DATABASE:-XEPDB1}
     ports:
-      - '1521:1521'
+      - '127.0.0.1:1521:1521'
     volumes:
       - oracle-data:/opt/oracle/oradata
       - ./oracle:/container-entrypoint-initdb.d:ro
@@ -24,13 +25,13 @@ services:
   zipkin:
     image: openzipkin/zipkin:3.6.1
     ports:
-      - '9411:9411'
+      - '127.0.0.1:9411:9411'
     container_name: pantrio-zipkin
 
   prometheus:
     image: prom/prometheus:v3.17.0
     ports:
-      - '9090:9090'
+      - '127.0.0.1:9090:9090'
     volumes:
       - prometheus-data:/prometheus
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
@@ -39,7 +40,7 @@ services:
   grafana:
     image: grafana/grafana-oss:13.0.2
     ports:
-      - '3000:3000'
+      - '127.0.0.1:3000:3000'
     volumes:
       - ./grafana/grafana.ini:/etc/grafana/grafana.ini
       - ./grafana/provisioning/:/etc/grafana/provisioning/
@@ -52,7 +53,7 @@ services:
     expose:
       - '4318'
     ports:
-      - '4318:4318'
+      - '127.0.0.1:4318:4318'
     container_name: pantrio-otel-collector
 
   keycloak:
@@ -63,7 +64,7 @@ services:
       JAVA_OPTS_APPEND: -Dkeycloak.profile.feature.upload_scripts=enabled
     command: start-dev --import-realm
     ports:
-      - '8180:8080'
+      - '127.0.0.1:8180:8080'
     volumes:
       - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json
     container_name: pantrio-keycloak
@@ -90,7 +91,7 @@ services:
       - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
       - PANTRIO_LOGGING_HTTP_DIAGNOSTICS=${PANTRIO_LOGGING_HTTP_DIAGNOSTICS:-false}
     ports:
-      - '8081:8080'
+      - '127.0.0.1:8081:8080'
 
 volumes:
   oracle-data:

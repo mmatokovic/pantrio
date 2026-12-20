@@ -111,7 +111,13 @@ jobs:
             .services as $services |
             $services.app.environment.PANTRIO_DB_USER == $services["oracle-db"].environment.APP_USER and
             $services.app.environment.PANTRIO_DB_PASS == $services["oracle-db"].environment.APP_USER_PASSWORD and
-            $services.app.environment.PANTRIO_BATCH_JOB_ENABLED == "false"
+            $services.app.environment.PANTRIO_BATCH_JOB_ENABLED == "false" and
+            ([$services[] | .ports[]?] as $ports |
+              ($ports | map(.published) | sort) == ["1521", "3000", "4318", "8081", "8180", "9090", "9411"] and
+              ($ports | all(.host_ip == "127.0.0.1")))
+          ' >/dev/null
+          docker compose -f docker/compose.yaml -f docker/compose.ci.yaml config --format json | jq -e '
+            [.services[] | .ports[]?] | length == 7 and all(.host_ip == "127.0.0.1")
           ' >/dev/null
       - name: Scan repository with Trivy
         env:
