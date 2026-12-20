@@ -94,6 +94,16 @@ class MobileSupabaseAuthShould {
     }
 
     @Test
+    void rejectAuthenticatedUserFromAnotherIssuerOrAudience() throws Exception {
+        mvc.perform(get(PRODUCT).header(HttpHeaders.AUTHORIZATION,
+            bearer(SignatureAlgorithm.RS256, RSA, PILOT, false, "https://other.example/auth/v1", AUTHENTICATED)))
+            .andExpect(status().isUnauthorized());
+        mvc.perform(get(PRODUCT).header(HttpHeaders.AUTHORIZATION,
+            bearer(SignatureAlgorithm.ES256, EC, PILOT, false, ISSUER, "another-service")))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void keepInventoryClosedToApprovedPilot() throws Exception {
         mvc.perform(get("/api/v2/storages").header(HttpHeaders.AUTHORIZATION,
             bearer(SignatureAlgorithm.ES256, EC, PILOT, false))).andExpect(status().isForbidden());
@@ -135,10 +145,15 @@ class MobileSupabaseAuthShould {
     }
 
     private static String bearer(SignatureAlgorithm algorithm, String keyId, String subject, boolean anonymous) {
+        return bearer(algorithm, keyId, subject, anonymous, ISSUER, AUTHENTICATED);
+    }
+
+    private static String bearer(SignatureAlgorithm algorithm, String keyId, String subject, boolean anonymous,
+                                 String issuer, String audience) {
         var encoder = new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(TEST_KEYS)));
         var claims = JwtClaimsSet.builder()
-            .issuer(ISSUER)
-            .audience(List.of(AUTHENTICATED))
+            .issuer(issuer)
+            .audience(List.of(audience))
             .subject(subject)
             .issuedAt(Instant.now())
             .expiresAt(Instant.now().plusSeconds(120))
