@@ -127,6 +127,24 @@ class OpenFoodFactsAdapterIT extends BaseIntegrationTest {
     }
 
     @Test
+    void getProductByBarcode_rejectRedirectWithoutFollowingIt() {
+        stubFor(get(urlPathEqualTo("/api/v2/product/737628064502"))
+            .willReturn(aResponse()
+                .withStatus(302)
+                .withHeader("Location", "/api/v2/redirect-target")));
+        stubFor(get(urlPathEqualTo("/api/v2/redirect-target"))
+            .willReturn(okJson("""
+                {"code":"737628064502","status":1,"product":{"code":"737628064502","product_name":"Pasta"}}
+                """)));
+
+        assertThatExceptionOfType(ProductLookupException.class)
+            .isThrownBy(() -> openFoodFactsAdapter.getProductByBarcode("737628064502"))
+            .satisfies(ex -> assertThat(ex.reason()).isEqualTo(ReasonEnum.UNEXPECTED));
+        verify(1, getRequestedFor(urlPathEqualTo("/api/v2/product/737628064502")));
+        verify(0, getRequestedFor(urlPathEqualTo("/api/v2/redirect-target")));
+    }
+
+    @Test
     void getProductByBarcode_notRetryUnexpectedClientError() {
         stubFor(get(urlPathEqualTo("/api/v2/product/737628064502"))
             .willReturn(aResponse().withStatus(403)));

@@ -56,6 +56,11 @@ class OpenFoodFactsLookup {
                 .accept(MediaType.APPLICATION_JSON)
                 .retrieve()
                 .onStatus(
+                    status -> status.is3xxRedirection(),
+                    (clientRequest, clientResponse) -> {
+                        throw new ProductLookupException(ReasonEnum.UNEXPECTED, "Unexpected OpenFoodFacts redirect");
+                    })
+                .onStatus(
                     status -> status == HttpStatus.NOT_FOUND,
                     (clientRequest, clientResponse) -> {
                         throw new NoSuchElementFoundException("Product " + barcode + " not found");
