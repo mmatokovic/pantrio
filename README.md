@@ -1,8 +1,8 @@
 # Pantrio
 
-One-stop comestibles management solution.
+Spring Boot backend for Pantrio, a household inventory app for tracking groceries, storage locations and expiry dates, and reducing food waste.
 
-Pantrio helps you manage pantry inventory with modern practices, using CQRS at the API level to separate commands (actions) from queries (read operations). It is a REST API only; use the local Swagger UI to try it.
+This repository provides a REST API with CQRS at the API level, separating commands (writes) from queries (reads). Try it locally through Swagger UI.
 
 ## Project structure
 
@@ -132,7 +132,8 @@ If recovery refuses the execution or the worker cannot be verified dead, leave a
 investigate before retrying. Already committed enrichment is not repeated by a new run.
 
 ## Author Information
-[Mislav Matoković](https://github.com/mmatokovi)
+[Mislav Matoković](https://github.com/mmatokovic)
+
 ## Helpful guides
 
 - When commiting use style described here: https://cbea.ms/git-commit/
