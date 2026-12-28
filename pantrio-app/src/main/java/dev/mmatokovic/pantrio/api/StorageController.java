@@ -42,7 +42,7 @@ public class StorageController {
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<StorageResponse>> index(@ParameterObject @PageableDefault(sort = "id") Pageable pageable) {
         HttpDiagnostics.page(pageable);
-        var results = storageService.listStorages(pageable);
+        var results = storageService.listStorages(PaginationUtils.withStableOrder(pageable));
         HttpDiagnostics.resultCount(results.size());
         return ResponseEntity.ok(results);
     }

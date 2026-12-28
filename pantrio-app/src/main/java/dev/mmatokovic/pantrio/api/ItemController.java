@@ -37,7 +37,7 @@ public class ItemController {
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<ItemResponse>> index(@ParameterObject @PageableDefault(sort = "id") Pageable pageable) {
         HttpDiagnostics.page(pageable);
-        var results = itemService.listItems(pageable);
+        var results = itemService.listItems(PaginationUtils.withStableOrder(pageable));
         HttpDiagnostics.resultCount(results.size());
         return ResponseEntity.ok(results);
     }

@@ -80,6 +80,33 @@ class ItemControllerIT extends BaseIntegrationTest {
     }
 
     @Test
+    void listItems_usesIdForTiesAcrossPages() {
+        jdbcTemplate.update("INSERT INTO items (id, name, created_at, updated_at) VALUES (3, 'Milk', ?, ?)", CREATED_AT, CREATED_AT);
+        jdbcTemplate.update("INSERT INTO items (id, name, created_at, updated_at) VALUES (2, 'Milk', ?, ?)", CREATED_AT, CREATED_AT);
+        jdbcTemplate.update("INSERT INTO items (id, name, created_at, updated_at) VALUES (1, 'Bread', ?, ?)", CREATED_AT, CREATED_AT);
+
+        List<ItemResponse> firstPage = RestAssured.given()
+            .auth().basic(USER_NAME, USER_PWD)
+            .queryParam("sort", "name,desc")
+            .queryParam("size", 1)
+            .queryParam("page", 0)
+            .when().get("/api/v1/items")
+            .then().statusCode(HttpStatus.OK.value())
+            .extract().as(new TypeRef<>() { });
+        List<ItemResponse> secondPage = RestAssured.given()
+            .auth().basic(USER_NAME, USER_PWD)
+            .queryParam("sort", "name,desc")
+            .queryParam("size", 1)
+            .queryParam("page", 1)
+            .when().get("/api/v1/items")
+            .then().statusCode(HttpStatus.OK.value())
+            .extract().as(new TypeRef<>() { });
+
+        assertThat(firstPage).isEqualTo(List.of(new ItemResponse(2L, "Milk", null, null, null, null, false, CREATED_AT, CREATED_AT)));
+        assertThat(secondPage).isEqualTo(List.of(new ItemResponse(3L, "Milk", null, null, null, null, false, CREATED_AT, CREATED_AT)));
+    }
+
+    @Test
     void createItem_returns201WithCreatedItem() {
         ItemResponse response = RestAssured.given()
             .auth().basic(USER_NAME, USER_PWD)
