@@ -129,6 +129,23 @@ class StorageControllerIT extends BaseIntegrationTest {
     }
 
     @Test
+    void listStorages_usesIdForTiesAcrossPages() {
+        jdbcTemplate.update("INSERT INTO storage (id, name, created_at, updated_at) VALUES (2, 'Pantry', ?, ?)", CREATED_AT, CREATED_AT);
+        jdbcTemplate.update("INSERT INTO storage (id, name, created_at, updated_at) VALUES (1, 'Fridge', ?, ?)", CREATED_AT, CREATED_AT);
+
+        List<StorageResponse> response = RestAssured.given()
+            .auth().basic(USER_NAME, USER_PWD)
+            .queryParam("sort", "createdAt,desc")
+            .queryParam("size", 1)
+            .queryParam("page", 1)
+            .when().get("/api/v1/storages")
+            .then().statusCode(HttpStatus.OK.value())
+            .extract().as(new TypeRef<>() { });
+
+        assertThat(response).isEqualTo(List.of(new StorageResponse(2L, "Pantry", null, false, CREATED_AT, CREATED_AT)));
+    }
+
+    @Test
     void updateStorage_returnsUpdatedStorage() {
         jdbcTemplate.update("INSERT INTO storage (id, name, created_at, updated_at) VALUES (1, 'Fridge', ?, ?)", CREATED_AT, CREATED_AT);
 
