@@ -5,6 +5,7 @@ import dev.mmatokovic.pantrio.infra.logging.RestClientRequestLogger;
 import dev.mmatokovic.pantrio.infra.openfoodfacts.OpenFoodFactsProperties;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
 import org.springframework.boot.http.client.HttpClientSettings;
+import org.springframework.boot.http.client.HttpRedirects;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
@@ -19,7 +20,9 @@ class RestClientConfig {
                                    RestClientRequestLogger restClientRequestLogger,
                                    AppInfoProperties appInfoProperties) {
         var requestFactory = ClientHttpRequestFactoryBuilder.detect()
-            .build(HttpClientSettings.defaults().withTimeouts(openFoodFactsProperties.connectTimeout(), openFoodFactsProperties.readTimeout()));
+            .build(HttpClientSettings.defaults()
+                .withRedirects(HttpRedirects.DONT_FOLLOW)
+                .withTimeouts(openFoodFactsProperties.connectTimeout(), openFoodFactsProperties.readTimeout()));
         return restClientBuilder
             .baseUrl(openFoodFactsProperties.host())
             .requestFactory(requestFactory)
