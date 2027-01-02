@@ -21,6 +21,9 @@ updates:
           - "com.puppycrawl.tools:*"
           - "org.apache.maven.plugins:*"
           - "org.jacoco:*"
+      remaining:
+        patterns: ["*"]
+        group-by: dependency-name
     ignore:
       # Stay on stable releases; milestones and release candidates come in as new versions otherwise
       - dependency-name: "*"
@@ -30,6 +33,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
 
   - package-ecosystem: docker
     directory: /
